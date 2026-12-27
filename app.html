@@ -2,7 +2,8 @@
 <html lang="pl">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#161210">
 <title>Triady — generator triad i progresji na gryfie</title>
 <style>
 /* === ui.css === */
@@ -285,6 +286,100 @@ body.stage-on #stage > *:nth-child(4) { animation-delay: 0.18s; }
 .melody label { text-transform: none; }   /* vi ≠ VI */
 .melody .hint { flex-basis: 100%; margin: 0; }
 
+.home { color: var(--ink-dim); font-size: 13px; text-decoration: none; }
+.home:hover { color: var(--amber); }
+.ctl-toggle { display: none; }
+button, .chip, label.opt { touch-action: manipulation; }
+
+/* — telefony i wąskie okna — */
+@media (max-width: 700px) {
+  body {
+    padding: 12px max(12px, env(safe-area-inset-right)) calc(48px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  }
+  header h1 { font-size: 24px; }
+  header p { display: none; }
+
+  /* ustawienia zwinięte do jednej linii, żeby akordy były od razu widoczne */
+  .ctl-toggle {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%;
+    margin-top: 12px; min-height: 48px; padding: 8px 14px; text-align: left;
+    background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius);
+    font: inherit; font-size: 13.5px; cursor: pointer;
+  }
+  .ctl-toggle b { color: var(--amber); white-space: nowrap; }
+  .controls { display: none; margin-top: 8px; padding: 12px; gap: 12px 10px; }
+  .controls.open { display: grid; grid-template-columns: 1fr 1fr; }
+  .ctrl { min-width: 0; }
+  .ctrl select { width: 100%; }
+  .fret-range input { flex: 1; min-width: 0; width: 100%; }
+
+  /* 16px — inaczej iOS przybliża stronę po dotknięciu pola */
+  select, input[type=number], input[type=text] { font-size: 16px; min-height: 44px; }
+
+  .tabs {
+    position: sticky; top: 0; z-index: 20; gap: 0; margin-top: 12px;
+    background: var(--bg); padding-top: env(safe-area-inset-top);
+  }
+  .tab { flex: 1; min-width: 0; padding: 13px 4px; }
+  .pane { padding-top: 14px; }
+
+  button.btn, .chip { min-height: 44px; }
+  button.play { width: 44px; height: 44px; }
+  .progrow input[type=text] { flex: 1 1 0; min-width: 0; }
+
+  /* podpowiedzi i presety w jednym przewijanym rzędzie */
+  .suggest, .chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .suggest-label, .schip, .chips .chip { flex: none; }
+  .schip button { min-height: 42px; }
+  .schip .schip-play { min-width: 42px; }
+
+  .melody { display: grid; grid-template-columns: 1fr 1fr; }
+  .melody .hint { grid-column: 1 / -1; }
+
+  .transport { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; padding: 10px; margin: 12px 0; }
+  .transport > button { grid-column: span 2; padding-inline: 4px; }
+  .transport .bpm, .transport > label.opt:first-of-type { grid-column: 1 / -1; }
+  .transport input[type=range] { flex: 1; width: auto; min-height: 32px; }
+  .transport > label.opt { grid-column: span 3; min-height: 36px; }
+  .transport > label.opt select { flex: 1; min-width: 0; }
+  .transport input[type=checkbox], .explore-bar input[type=checkbox] { width: 20px; height: 20px; }
+
+  .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .flow { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .flow .card { min-width: 0; }
+  .flow .arrow { display: none; }
+  .card { padding: 10px; }
+  .card h3 { font-size: 15px; }
+  .card svg { max-width: 100%; height: auto; }
+  .tabtxt { font-size: 12px; }
+  .ex-card { grid-column: 1 / -1; }
+  .degrees { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+
+  .fretboard { padding: 8px 6px 6px; }
+  .fretboard .cap { flex-wrap: wrap; font-size: 11.5px; }
+  /* klikalny gryf zostaje duży i przewija się w bok, żeby dało się trafić palcem */
+  #ex-board { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  #ex-board svg { min-width: 720px; }
+
+  .toast { bottom: calc(20px + env(safe-area-inset-bottom)); width: max-content; max-width: 92vw; text-align: center; }
+
+  #stage { padding: calc(10px + env(safe-area-inset-top)) 10px calc(10px + env(safe-area-inset-bottom)); overflow-y: auto; }
+  #stage .fretboard { padding: 8px 4px; }
+  .stage-dock .glass { padding: 4px 8px; width: 100%; }
+  .stage-dock .transport { padding: 4px 0; }
+}
+
+/* — telefon w poziomie: scena musi się zmieścić na niskim ekranie — */
+@media (max-height: 500px) and (orientation: landscape) {
+  #stage { overflow-y: auto; gap: 4px; padding-block: 6px; }
+  .stage-chords { margin-top: 0; }
+  #stage-roman { font-size: 44px; }
+  #stage-name { font-size: 24px; }
+  .stage-fb { flex: none; }
+  #stage .fretboard { padding: 6px 8px; }
+  #stage .fretboard svg { max-height: 46vh; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
 }
@@ -293,12 +388,16 @@ body.stage-on #stage > *:nth-child(4) { animation-delay: 0.18s; }
 <body>
 <div class="wrap">
   <header>
+    <a class="home" href="index.html">← Strona główna</a>
     <h1>Triady<span class="dot">.</span></h1>
     <p>Zamknięte triady i diady (power chordy, tercje) na zestawach strun, diatonika tonacji
        i progresje z minimalnym prowadzeniem głosów — także do posłuchania.</p>
   </header>
 
-  <div class="controls">
+  <button type="button" class="ctl-toggle" id="ctl-toggle" aria-expanded="false" aria-controls="controls">
+    <span id="ctl-summary"></span><b id="ctl-label">Ustawienia ▾</b>
+  </button>
+  <div class="controls" id="controls">
     <div class="ctrl"><label for="tuning">Strój</label><select id="tuning"></select></div>
     <div class="ctrl"><label for="key">Tonacja</label><select id="key"></select></div>
     <div class="ctrl"><label for="scale">Skala</label><select id="scale"></select></div>
@@ -1638,6 +1737,7 @@ const FretboardView = (() => {
   const reduced = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
   const byId = (id) => document.getElementById(id);
   const fxOn = () => { const c = byId('fx'); return !c || c.checked; };
+  const narrow = window.matchMedia('(max-width: 700px)');
 
   let wrap = null, box = null, svg = null, geo = null, capCur = null;
   let voicings = null, chords = null, sched = null;
@@ -1675,7 +1775,7 @@ const FretboardView = (() => {
     voicings = plan.voicings; chords = parsedChords;
     glow = {}; vib = {}; restIdx = 0; lastIdx = 0; lastHookIdx = -1;
     const { lo, hi } = windowOf(voicings);
-    geo = Engine.fretboardGeometry({ lo, hi });
+    geo = Engine.fretboardGeometry(narrow.matches ? { lo, hi, width: 480, padLeft: 44 } : { lo, hi });
     const names = Engine.TUNINGS[voicings[0].tuning].names;
     const inSet = new Set([].concat(...voicings.map((v) => v.strings)));
     const yTop = geo.stringY(1) - 16, yBot = geo.stringY(6) + 16;
@@ -2564,6 +2664,18 @@ function applySharedState() {
   return dec;
 }
 
+/* — telefon: zwijane ustawienia — */
+function ctlSummary() {
+  const text = (id) => { const s = $('#' + id); return s.options[s.selectedIndex].textContent.split(' (')[0]; };
+  $('#ctl-summary').textContent =
+    `${state.key} ${text('scale')} · ${text('ctype')} · ${state.set.split('').join('-')} · progi ${state.fmin}–${state.fmax}`;
+}
+function toggleControls() {
+  const open = $('#controls').classList.toggle('open');
+  $('#ctl-toggle').setAttribute('aria-expanded', open);
+  $('#ctl-label').textContent = open ? 'Zwiń ▴' : 'Ustawienia ▾';
+}
+
 /* — inicjalizacja — */
 function fillSelect(sel, items, val) {
   sel.innerHTML = items.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
@@ -2688,6 +2800,10 @@ function init() {
   $('#stage-exit').addEventListener('click', exitStage);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && stageOn) exitStage(); });
   $('#fx').addEventListener('change', syncFx);
+
+  $('#ctl-toggle').addEventListener('click', toggleControls);
+  $('#controls').addEventListener('change', ctlSummary);   // bąbelkuje po obsłudze zmiany w polu
+  ctlSummary();
 
   renderChordTab();
   renderDiatonics();
