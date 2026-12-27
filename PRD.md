@@ -283,6 +283,12 @@ Voicing dodatkowo niesie `tuning`, więc render i audio są od niego niezależne
 
 ## Ograniczenia i dalsze rozszerzenia
 
+- **Melodia na górze** → **prototyp:** `opts.melody[i]` (`1`/`3`/`5`/brak) filtruje
+  voicingi po klasie wysokości sopranu; plan dostaje wtedy wybrany zestaw strun
+  i sąsiednie, koszt liczy zmianę strun (0,5 na strunę i głos) oraz skok sopranu
+  powyżej 4 półtonów. Bez melodii wynik jest identyczny jak dotąd. Link: klucz `m`.
+  Poza zakresem: nuty spoza akordu, więcej niż jedna nuta na akord, rytm melodii.
+
 - ~~Tylko skala naturalna molowa~~ → **zrobione:** harmoniczna i melodyczna
   (wznosząca) molowa; jakości liczone z realnych interwałów, więc nowe warianty
   dają poprawne wyniki automatycznie. Parser progresji celowo pozostaje w

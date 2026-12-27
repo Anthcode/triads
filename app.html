@@ -280,6 +280,11 @@ body.stage-on #stage > *:nth-child(4) { animation-delay: 0.18s; }
 .stage-dock .glass { padding: 6px 14px; max-width: 100%; }
 .stage-dock .transport { margin: 0; padding: 8px 4px; background: none; border: none; justify-content: center; }
 
+.melody { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin: 0 0 14px; }
+.melody[hidden] { display: none; }
+.melody label { text-transform: none; }   /* vi ≠ VI */
+.melody .hint { flex-basis: 100%; margin: 0; }
+
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
 }
@@ -353,6 +358,7 @@ body.stage-on #stage > *:nth-child(4) { animation-delay: 0.18s; }
       <span class="suggest-label">Co dalej?</span>
     </div>
     <div class="chips" id="presets"></div>
+    <div class="melody" id="melody-row" hidden></div>
 
     <div id="transport-home">
     <div class="transport">
@@ -847,7 +853,7 @@ body.stage-on #stage > *:nth-child(4) { animation-delay: 0.18s; }
   // Zestaw strun musi mieć tyle strun, ile akord głosów — inaczej pusta lista,
   // nigdy wyjątek (UI filtruje zestawy po rozmiarze, link z URL może się mylić).
   function voicingsForChord(chord, setKey, opts = {}) {
-    const { minFret = 0, maxFret = 15, inversionFilter = 'all', tuning = 'standard' } = opts;
+    const { minFret = 0, maxFret = 15, inversionFilter = 'all', tuning = 'standard', topTone = null } = opts;
     const set = STRING_SETS[setKey];
     const tun = TUNINGS[tuning];
     if (!set || !chord || !Array.isArray(chord.pcs) || !tun) return [];
@@ -880,35 +886,76 @@ body.stage-on #stage > *:nth-child(4) { animation-delay: 0.18s; }
       walk(0);
     }
     out.sort((a, b) => a.minFret - b.minFret || a.position - b.position);
-    return out;
+    const top = memberPc(chord, topTone);
+    return top === null ? out : out.filter((v) => mod12(v.midis[n - 1]) === top);
+  }
+
+  /* — melodia na górze: który składnik akordu ma być w najwyższym głosie — */
+  const MELODY_TONES = ['1', '3', '5'];              // pryma, tercja, kwinta
+
+  // klasa wysokości składnika albo null, gdy akord go nie ma (power chord nie
+  // ma tercji, diada tercjowa nie ma kwinty) — wtedy melodia nie ogranicza
+  function memberPc(chord, tone) {
+    const i = MELODY_TONES.indexOf(tone);
+    if (i < 0 || !chord || !Array.isArray(chord.pcs)) return null;
+    if (chord.pcs.length === 3) return chord.pcs[i];
+    if (i === 0) return chord.pcs[0];
+    const own = DYAD_QUALITIES[chord.quality].step === 4 ? 2 : 1;
+    return i === own ? chord.pcs[1] : null;
+  }
+
+  // zestawy o tym samym układzie strun, przesunięte najwyżej o jedną strunę
+  function neighbourSets(setKey) {
+    const base = STRING_SETS[setKey];
+    if (!base) return [];
+    const shape = (s) => s.map((x) => x - s[s.length - 1]).join(',');
+    return stringSetsFor(base.length).filter((k) => {
+      const s = STRING_SETS[k];
+      return shape(s) === shape(base) && Math.abs(s[s.length - 1] - base[base.length - 1]) <= 1;
+    });
   }
 
   /* === progression-engine.js — minimal voice leading (DP/Viterbi) === */
   function transitionCost(a, b) {
     let c = 0;
     const n = Math.min(a.frets.length, b.frets.length);
-    for (let i = 0; i < n; i++) c += Math.abs(a.frets[i] - b.frets[i]);
+    for (let i = 0; i < n; i++) {
+      c += Math.abs(a.frets[i] - b.frets[i]);
+      // zmiana strun kosztuje (w obrębie jednego zestawu zawsze 0)
+      if (a.strings && b.strings) c += 0.5 * Math.abs(a.strings[i] - b.strings[i]);
+    }
     c += 0.5 * Math.max(0, Math.abs(a.position - b.position) - 3);
     return c;
   }
 
+  // opts.melody[i] ('1' | '3' | '5' | null) wymusza dźwięk w sopranie. Z melodią
+  // plan korzysta też z sąsiednich zestawów strun (na jednym zestawie wymuszony
+  // sopran prawie nie zostawia wyboru) i pilnuje, żeby melodia nie skakała.
   function planProgression(chords, setKey, opts = {}) {
     const EPS = 1e-4;
-    const layers = chords.map((ch) => voicingsForChord(ch, setKey, opts));
+    const melody = opts.melody || [];
+    const withMelody = chords.some((ch, i) => memberPc(ch, melody[i]) !== null);
+    const sets = withMelody ? neighbourSets(setKey) : [setKey];
+    const layers = chords.map((ch, i) => [].concat(...sets.map((k) =>
+      voicingsForChord(ch, k, Object.assign({}, opts, { topTone: melody[i] })))));
     for (let i = 0; i < layers.length; i++) {
       if (!layers[i].length) return { ok: false, failedIndex: i, chord: chords[i] };
     }
-    let cost = layers[0].map((v) => EPS * v.position);
+    const top = (v) => v.midis[v.midis.length - 1];
+    const stepCost = (a, b) => transitionCost(a, b)
+      + (withMelody ? 0.5 * Math.max(0, Math.abs(top(a) - top(b)) - 4) : 0);
+    const nodeCost = (v) => EPS * (v.position + (v.stringSet === setKey ? 0 : 1));
+    let cost = layers[0].map(nodeCost);
     let back = [layers[0].map(() => -1)];
     for (let i = 1; i < layers.length; i++) {
       const next = []; const bk = [];
       for (let j = 0; j < layers[i].length; j++) {
         let best = Infinity, arg = -1;
         for (let k = 0; k < layers[i - 1].length; k++) {
-          const c = cost[k] + transitionCost(layers[i - 1][k], layers[i][j]);
+          const c = cost[k] + stepCost(layers[i - 1][k], layers[i][j]);
           if (c < best) { best = c; arg = k; }
         }
-        next.push(best + EPS * layers[i][j].position);
+        next.push(best + nodeCost(layers[i][j]));
         bk.push(arg);
       }
       cost = next; back.push(bk);
@@ -1135,7 +1182,8 @@ body.stage-on #stage > *:nth-child(4) { animation-delay: 0.18s; }
       dots: voicings[a].frets.map((fa, v) => {
         const fb = voicings[b].frets[v];
         const f = inTrans ? fa + (fb - fa) * u : fa;
-        return { voice: v, string: voicings[a].strings[v],
+        const sa = voicings[a].strings[v], sb = voicings[b].strings[v];
+        return { voice: v, string: inTrans ? sa + (sb - sa) * u : sa, fromString: sa,
                  fromFret: fa, toFret: fb, fret: f, open: !inTrans && fa === 0 };
       }),
     });
@@ -1292,7 +1340,7 @@ body.stage-on #stage > *:nth-child(4) { animation-delay: 0.18s; }
   // nie ucinają fragmentu (RFC 3986: `#` nie może wystąpić wewnątrz fragmentu).
   // Klucze: t strój · k tonacja · s skala · ct typ akordu (triada / diada) ·
   // ss zestaw strun · inv przewroty · f zakres progów "min-max" · p progresja ·
-  // bpm · pt wzorzec rytmiczny · st tryb sceny.
+  // bpm · pt wzorzec rytmiczny · st tryb sceny · m melodia „3,5,-,1".
   // decode jest pobłażliwy: nieznane/zepsute pary pomija, liczby klamruje,
   // odwrócony zakres progów naprawia — śmieciowy hash nigdy nie wywraca UI.
   const SHARE_INV = ['all', 'root', 'inv1', 'inv2'];
@@ -1316,6 +1364,9 @@ body.stage-on #stage > *:nth-child(4) { animation-delay: 0.18s; }
     if (st.bpm !== undefined) put('bpm', clampInt(st.bpm, 40, 180));
     if (st.pattern !== undefined && PATTERNS[st.pattern]) put('pt', st.pattern);
     if (st.stage) put('st', 1);
+    if (Array.isArray(st.melody) && st.melody.some((t) => MELODY_TONES.indexOf(t) >= 0)) {
+      put('m', Array.from(st.melody, (t) => (MELODY_TONES.indexOf(t) >= 0 ? t : '-')).join(','));
+    }
     return kv.join('&');                               // stała kolejność = determinizm
   }
 
@@ -1347,6 +1398,9 @@ body.stage-on #stage > *:nth-child(4) { animation-delay: 0.18s; }
       else if (k === 'p') { const t = v.trim().slice(0, 160); if (t) out.prog = t; }
       else if (k === 'bpm') { const n = Number(v); if (Number.isFinite(n)) out.bpm = clampInt(n, 40, 180); }
       else if (k === 'pt') { if (PATTERNS[v]) out.pattern = v; }
+      else if (k === 'm') {
+        out.melody = v.split(',').slice(0, 64).map((t) => (MELODY_TONES.indexOf(t) >= 0 ? t : null));
+      }
       else if (k === 'st') { out.stage = v === '1' || v === 'true'; }
     }
     return { ok: true, state: out };
@@ -1371,7 +1425,7 @@ body.stage-on #stage > *:nth-child(4) { animation-delay: 0.18s; }
     mod12, spellPc, parseNote, spellScale, qualityFrom, buildChord,
     buildDyad, dyadQualityFrom, triadToDyad, chordForType,
     diatonicTriads, parseDegree, parseProgression, canonicalRoman, suggestNext,
-    fretsForPc, voicingsForChord, transitionCost, planProgression, recognizeTriad, recognizeDyad,
+    fretsForPc, voicingsForChord, memberPc, neighbourSets, transitionCost, planProgression, recognizeTriad, recognizeDyad,
     midiToFreq, strumEvents, progressionSchedule, metronomeEvents,
     PATTERNS, patternEvents, humanizeEvents,
     wireX, fretboardGeometry, voiceMoves, easeInOutCubic, transitionTime, animState,
@@ -1623,7 +1677,7 @@ const FretboardView = (() => {
     const { lo, hi } = windowOf(voicings);
     geo = Engine.fretboardGeometry({ lo, hi });
     const names = Engine.TUNINGS[voicings[0].tuning].names;
-    const inSet = new Set(voicings[0].strings);
+    const inSet = new Set([].concat(...voicings.map((v) => v.strings)));
     const yTop = geo.stringY(1) - 16, yBot = geo.stringY(6) + 16;
 
     wrap.style.display = '';
@@ -1706,7 +1760,7 @@ const FretboardView = (() => {
   function settled(i) {
     const v = voicings[i];
     return { chordIndex: i, nextIndex: i, inTransition: false, u: 0,
-      dots: v.frets.map((f, k) => ({ voice: k, string: v.strings[k],
+      dots: v.frets.map((f, k) => ({ voice: k, string: v.strings[k], fromString: v.strings[k],
         fromFret: f, toFret: f, fret: f, open: f === 0 })) };
   }
 
@@ -1727,7 +1781,7 @@ const FretboardView = (() => {
       l.setAttribute('x', x); l.setAttribute('y', y + 3.5);
       l.textContent = voicings[idx].noteNames[v];
       if (st.inTransition && !reduced) {
-        tr.setAttribute('x1', geo.dotX(d.fromFret)); tr.setAttribute('y1', y);
+        tr.setAttribute('x1', geo.dotX(d.fromFret)); tr.setAttribute('y1', geo.stringY(d.fromString));
         tr.setAttribute('x2', x); tr.setAttribute('y2', y);
         tr.setAttribute('opacity', (0.4 * (1 - st.u)).toFixed(3));
       } else {
@@ -2097,6 +2151,7 @@ const state = {
   dqual: 'p5',                // …i jakość diady (Engine.DYAD_QUALITIES)
   selDegree: 0,
   pattern: 'whole',           // wzorzec rytmiczny odtwarzania
+  melody: [],                 // sopran per akord: '1' | '3' | '5' | null
   plan: null,                 // wynik planProgression
   planChords: null,
 };
@@ -2213,11 +2268,13 @@ function generate() {
   const out = $('#prog-out');
   out.innerHTML = '';
   const parsed = Engine.parseProgression($('#progtext').value, state.key);
-  if (!parsed.ok) { out.innerHTML = `<p class="error">${parsed.error}</p>`; state.plan = null; FretboardView.clear(); if (stageOn) stageInfoReset(); updateSuggestions(); return; }
+  if (!parsed.ok) { out.innerHTML = `<p class="error">${parsed.error}</p>`; state.plan = null; $('#melody-row').hidden = true; FretboardView.clear(); if (stageOn) stageInfoReset(); updateSuggestions(); return; }
   const chords = parsed.chords.map(forType);           // triady → wybrany typ (np. power chordy)
-  const plan = Engine.planProgression(chords, state.set, opts());
+  renderMelody(chords);
+  const melody = state.melody.slice(0, chords.length);
+  const plan = Engine.planProgression(chords, state.set, Object.assign(opts(), { melody }));
   if (!plan.ok) {
-    out.innerHTML = `<p class="error">Brak voicingów dla akordu <b>${plan.chord.name}</b> (stopień ${chords[plan.failedIndex].roman}) w progach ${state.fmin}–${state.fmax}. Poszerz zakres progów.</p>`;
+    out.innerHTML = `<p class="error">Brak voicingów dla akordu <b>${plan.chord.name}</b> (stopień ${chords[plan.failedIndex].roman}) w progach ${state.fmin}–${state.fmax}. Poszerz zakres progów${melody.some(Boolean) ? ', ustaw przewroty na „wszystkie” albo zmień melodię' : ''}.</p>`;
     state.plan = null; FretboardView.clear(); if (stageOn) stageInfoReset(); updateSuggestions(); return;
   }
   if (Audio.playing) { Audio.stop(); }                 // nowy plan = nowa scena
@@ -2250,6 +2307,47 @@ function generate() {
   pre.textContent = fullTab(plan.voicings, chords);
   out.appendChild(pre);
   updateSuggestions();
+}
+
+/* — melodia na górze: po jednym wyborze sopranu na akord — */
+function renderMelody(chords) {
+  const row = $('#melody-row');
+  row.hidden = false;
+  row.innerHTML = '';
+  const labels = { 1: 'pryma', 3: 'tercja', 5: 'kwinta' };
+  let active = false;
+  chords.forEach((ch, i) => {
+    const box = document.createElement('div');
+    box.className = 'ctrl';
+    const sel = document.createElement('select');
+    sel.id = 'mel-' + i;
+    const items = [['', 'dowolnie']];
+    for (const t of ['1', '3', '5']) {
+      const pc = Engine.memberPc(ch, t);
+      if (pc !== null) items.push([t, `${ch.names[ch.pcs.indexOf(pc)]} (${labels[t]})`]);
+    }
+    const cur = Engine.memberPc(ch, state.melody[i]) === null ? '' : state.melody[i];
+    if (cur) active = true;
+    fillSelect(sel, items, cur);
+    sel.addEventListener('change', () => {
+      state.melody[i] = sel.value || null;
+      generate();
+      $('#mel-' + i).focus();
+    });
+    const lab = document.createElement('label');
+    lab.htmlFor = sel.id;
+    lab.textContent = `${ch.roman} · ${ch.name}`;
+    box.append(lab, sel);
+    row.appendChild(box);
+  });
+  const hint = document.createElement('p');
+  hint.className = 'hint';
+  const used = Engine.neighbourSets(state.set)
+    .map((k) => Engine.STRING_SETS[k].join('\u2011')).join(', ');
+  hint.textContent = active
+    ? `Melodia włączona: chwyty mogą przechodzić między zestawami strun ${used}.`
+    : 'Melodia na górze: wybierz, który dźwięk akordu ma być najwyższy.';
+  row.appendChild(hint);
 }
 
 function fullTab(voicings, chords) {
@@ -2426,7 +2524,7 @@ function currentShare() {
   return { tuning: state.tuning, key: state.key, scale: state.scale, ctype: state.ctype,
            set: state.set, inv: state.inv, fmin: state.fmin, fmax: state.fmax,
            prog: $('#progtext').value.trim(), bpm: Number($('#bpm').value),
-           pattern: state.pattern, stage: stageOn };
+           pattern: state.pattern, stage: stageOn, melody: state.melody };
 }
 function syncHash() {
   try { history.replaceState(null, '', '#' + Engine.encodeShareState(currentShare())); }
@@ -2461,6 +2559,7 @@ function applySharedState() {
   if (dec.set) state.set = dec.set;
   if (dec.inv) state.inv = dec.inv;
   if (dec.pattern) state.pattern = dec.pattern;
+  if (dec.melody) state.melody = dec.melody;
   if (dec.fmin !== undefined) { state.fmin = dec.fmin; state.fmax = dec.fmax; }
   return dec;
 }
@@ -2522,7 +2621,7 @@ function init() {
     const b = document.createElement('button');
     b.className = 'chip';
     b.innerHTML = `${p.name} <code>${p.text}</code>`;
-    b.addEventListener('click', () => { $('#progtext').value = p.text; generate(); });
+    b.addEventListener('click', () => { $('#progtext').value = p.text; state.melody = []; generate(); });
     presets.appendChild(b);
   });
 

@@ -430,7 +430,7 @@
   // Zestaw strun musi mieć tyle strun, ile akord głosów — inaczej pusta lista,
   // nigdy wyjątek (UI filtruje zestawy po rozmiarze, link z URL może się mylić).
   function voicingsForChord(chord, setKey, opts = {}) {
-    const { minFret = 0, maxFret = 15, inversionFilter = 'all', tuning = 'standard' } = opts;
+    const { minFret = 0, maxFret = 15, inversionFilter = 'all', tuning = 'standard', topTone = null } = opts;
     const set = STRING_SETS[setKey];
     const tun = TUNINGS[tuning];
     if (!set || !chord || !Array.isArray(chord.pcs) || !tun) return [];
@@ -463,35 +463,76 @@
       walk(0);
     }
     out.sort((a, b) => a.minFret - b.minFret || a.position - b.position);
-    return out;
+    const top = memberPc(chord, topTone);
+    return top === null ? out : out.filter((v) => mod12(v.midis[n - 1]) === top);
+  }
+
+  /* — melodia na górze: który składnik akordu ma być w najwyższym głosie — */
+  const MELODY_TONES = ['1', '3', '5'];              // pryma, tercja, kwinta
+
+  // klasa wysokości składnika albo null, gdy akord go nie ma (power chord nie
+  // ma tercji, diada tercjowa nie ma kwinty) — wtedy melodia nie ogranicza
+  function memberPc(chord, tone) {
+    const i = MELODY_TONES.indexOf(tone);
+    if (i < 0 || !chord || !Array.isArray(chord.pcs)) return null;
+    if (chord.pcs.length === 3) return chord.pcs[i];
+    if (i === 0) return chord.pcs[0];
+    const own = DYAD_QUALITIES[chord.quality].step === 4 ? 2 : 1;
+    return i === own ? chord.pcs[1] : null;
+  }
+
+  // zestawy o tym samym układzie strun, przesunięte najwyżej o jedną strunę
+  function neighbourSets(setKey) {
+    const base = STRING_SETS[setKey];
+    if (!base) return [];
+    const shape = (s) => s.map((x) => x - s[s.length - 1]).join(',');
+    return stringSetsFor(base.length).filter((k) => {
+      const s = STRING_SETS[k];
+      return shape(s) === shape(base) && Math.abs(s[s.length - 1] - base[base.length - 1]) <= 1;
+    });
   }
 
   /* === progression-engine.js — minimal voice leading (DP/Viterbi) === */
   function transitionCost(a, b) {
     let c = 0;
     const n = Math.min(a.frets.length, b.frets.length);
-    for (let i = 0; i < n; i++) c += Math.abs(a.frets[i] - b.frets[i]);
+    for (let i = 0; i < n; i++) {
+      c += Math.abs(a.frets[i] - b.frets[i]);
+      // zmiana strun kosztuje (w obrębie jednego zestawu zawsze 0)
+      if (a.strings && b.strings) c += 0.5 * Math.abs(a.strings[i] - b.strings[i]);
+    }
     c += 0.5 * Math.max(0, Math.abs(a.position - b.position) - 3);
     return c;
   }
 
+  // opts.melody[i] ('1' | '3' | '5' | null) wymusza dźwięk w sopranie. Z melodią
+  // plan korzysta też z sąsiednich zestawów strun (na jednym zestawie wymuszony
+  // sopran prawie nie zostawia wyboru) i pilnuje, żeby melodia nie skakała.
   function planProgression(chords, setKey, opts = {}) {
     const EPS = 1e-4;
-    const layers = chords.map((ch) => voicingsForChord(ch, setKey, opts));
+    const melody = opts.melody || [];
+    const withMelody = chords.some((ch, i) => memberPc(ch, melody[i]) !== null);
+    const sets = withMelody ? neighbourSets(setKey) : [setKey];
+    const layers = chords.map((ch, i) => [].concat(...sets.map((k) =>
+      voicingsForChord(ch, k, Object.assign({}, opts, { topTone: melody[i] })))));
     for (let i = 0; i < layers.length; i++) {
       if (!layers[i].length) return { ok: false, failedIndex: i, chord: chords[i] };
     }
-    let cost = layers[0].map((v) => EPS * v.position);
+    const top = (v) => v.midis[v.midis.length - 1];
+    const stepCost = (a, b) => transitionCost(a, b)
+      + (withMelody ? 0.5 * Math.max(0, Math.abs(top(a) - top(b)) - 4) : 0);
+    const nodeCost = (v) => EPS * (v.position + (v.stringSet === setKey ? 0 : 1));
+    let cost = layers[0].map(nodeCost);
     let back = [layers[0].map(() => -1)];
     for (let i = 1; i < layers.length; i++) {
       const next = []; const bk = [];
       for (let j = 0; j < layers[i].length; j++) {
         let best = Infinity, arg = -1;
         for (let k = 0; k < layers[i - 1].length; k++) {
-          const c = cost[k] + transitionCost(layers[i - 1][k], layers[i][j]);
+          const c = cost[k] + stepCost(layers[i - 1][k], layers[i][j]);
           if (c < best) { best = c; arg = k; }
         }
-        next.push(best + EPS * layers[i][j].position);
+        next.push(best + nodeCost(layers[i][j]));
         bk.push(arg);
       }
       cost = next; back.push(bk);
@@ -718,7 +759,8 @@
       dots: voicings[a].frets.map((fa, v) => {
         const fb = voicings[b].frets[v];
         const f = inTrans ? fa + (fb - fa) * u : fa;
-        return { voice: v, string: voicings[a].strings[v],
+        const sa = voicings[a].strings[v], sb = voicings[b].strings[v];
+        return { voice: v, string: inTrans ? sa + (sb - sa) * u : sa, fromString: sa,
                  fromFret: fa, toFret: fb, fret: f, open: !inTrans && fa === 0 };
       }),
     });
@@ -875,7 +917,7 @@
   // nie ucinają fragmentu (RFC 3986: `#` nie może wystąpić wewnątrz fragmentu).
   // Klucze: t strój · k tonacja · s skala · ct typ akordu (triada / diada) ·
   // ss zestaw strun · inv przewroty · f zakres progów "min-max" · p progresja ·
-  // bpm · pt wzorzec rytmiczny · st tryb sceny.
+  // bpm · pt wzorzec rytmiczny · st tryb sceny · m melodia „3,5,-,1".
   // decode jest pobłażliwy: nieznane/zepsute pary pomija, liczby klamruje,
   // odwrócony zakres progów naprawia — śmieciowy hash nigdy nie wywraca UI.
   const SHARE_INV = ['all', 'root', 'inv1', 'inv2'];
@@ -899,6 +941,9 @@
     if (st.bpm !== undefined) put('bpm', clampInt(st.bpm, 40, 180));
     if (st.pattern !== undefined && PATTERNS[st.pattern]) put('pt', st.pattern);
     if (st.stage) put('st', 1);
+    if (Array.isArray(st.melody) && st.melody.some((t) => MELODY_TONES.indexOf(t) >= 0)) {
+      put('m', Array.from(st.melody, (t) => (MELODY_TONES.indexOf(t) >= 0 ? t : '-')).join(','));
+    }
     return kv.join('&');                               // stała kolejność = determinizm
   }
 
@@ -930,6 +975,9 @@
       else if (k === 'p') { const t = v.trim().slice(0, 160); if (t) out.prog = t; }
       else if (k === 'bpm') { const n = Number(v); if (Number.isFinite(n)) out.bpm = clampInt(n, 40, 180); }
       else if (k === 'pt') { if (PATTERNS[v]) out.pattern = v; }
+      else if (k === 'm') {
+        out.melody = v.split(',').slice(0, 64).map((t) => (MELODY_TONES.indexOf(t) >= 0 ? t : null));
+      }
       else if (k === 'st') { out.stage = v === '1' || v === 'true'; }
     }
     return { ok: true, state: out };
@@ -954,7 +1002,7 @@
     mod12, spellPc, parseNote, spellScale, qualityFrom, buildChord,
     buildDyad, dyadQualityFrom, triadToDyad, chordForType,
     diatonicTriads, parseDegree, parseProgression, canonicalRoman, suggestNext,
-    fretsForPc, voicingsForChord, transitionCost, planProgression, recognizeTriad, recognizeDyad,
+    fretsForPc, voicingsForChord, memberPc, neighbourSets, transitionCost, planProgression, recognizeTriad, recognizeDyad,
     midiToFreq, strumEvents, progressionSchedule, metronomeEvents,
     PATTERNS, patternEvents, humanizeEvents,
     wireX, fretboardGeometry, voiceMoves, easeInOutCubic, transitionTime, animState,
