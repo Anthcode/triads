@@ -1,0 +1,161 @@
+/* === whatif.js — „Co jeśli?”: zapytanie do modelu i sprawdzanie jego odpowiedzi ===
+   Czyste funkcje, wspólne dla aplikacji, pośrednika (proxy/worker.js) i testów.
+   Model podaje tylko pomysł muzyczny (stopnie i dźwięk na górze). Chwyty liczy
+   silnik, a wszystko, czego parser nie rozumie, jest odrzucane. */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(() => require('./engine.js'));
+  else root.WhatIf = factory(() => root.Engine);   // silnik bywa definiowany później
+})(typeof self !== 'undefined' ? self : this, function (engine) {
+  'use strict';
+
+  const MODEL = 'claude-haiku-5-5';
+  const API_URL = 'https://api.anthropic.com/v1/messages';
+  const API_VERSION = '2026-10-21';
+  const MAX_INPUT = 16;          // akordy progresji wysyłane do modelu
+  const MAX_OUTPUT = 24;         // akordy w propozycji (bridge wydłuża progresję)
+  const TOPS = ['1', '3', '5'];
+
+  const DIRECTIONS = {
+    darker: {
+      label: 'Mroczniej',
+      ask: 'Make it darker: borrowed chords from the parallel minor, deceptive moves, a descending top line. Keep the length close to the original.',
+    },
+    brighter: {
+      label: 'Jaśniej',
+      ask: 'Make it brighter and more hopeful: major colour, lift, a rising top line. Keep the length close to the original.',
+    },
+    surprise: {
+      label: 'Zaskocz mnie',
+      ask: 'Reharmonize with one or two unexpected but musical choices. Each of the three variations must use a different idea. Keep the length close to the original.',
+    },
+    bridge: {
+      label: 'Dopisz bridge',
+      ask: 'Write a contrasting bridge of 4 to 8 chords that leads back to the start. Return the original progression unchanged, followed by the new bridge chords.',
+    },
+  };
+
+  const SCHEMA = {
+    type: 'object',
+    additionalProperties: false,
+    required: ['variations'],
+    properties: {
+      variations: {
+        type: 'array',
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['title', 'why', 'chords'],
+          properties: {
+            title: { type: 'string' },
+            why: { type: 'string' },
+            chords: {
+              type: 'array',
+              items: {
+                type: 'object',
+                additionalProperties: false,
+                required: ['degree', 'top'],
+                properties: {
+                  degree: { type: 'string' },
+                  top: { type: 'string', enum: ['1', '3', '5', 'any'] },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+  };
+
+  const SYSTEM = [
+    'You help a guitarist and arranger explore alternatives to their own chord progression.',
+    'Return exactly three variations that are clearly different from each other and from the original.',
+    'Notation rules, the app rejects anything else:',
+    '- Each degree is a roman numeral measured against the MAJOR scale of the tonic, also in minor keys (so A minor uses i, bIII, bVI, bVII).',
+    '- Upper case is major, lower case is minor, suffix ° is diminished, suffix + is augmented, prefix b or # alters the root.',
+    '- Triads only: no sevenths, sus, add or slash chords.',
+    '"top" is the chord member in the highest voice: 1 (root), 3 (third), 5 (fifth) or any. Use it to shape a singable line.',
+    'title: at most 4 words. why: one sentence naming the concrete move (what was swapped or borrowed). Write title and why in Polish.',
+  ].join('\n');
+
+  const normalizeDegree = (t) => String(t).trim()
+    .replace(/♭/g, 'b').replace(/♯/g, '#').replace(/dim$|o$/, '°').replace(/aug$/, '+');
+
+  // Wejście od użytkownika (w pośredniku: od kogokolwiek z internetu) → tylko
+  // znane pola i poprawne stopnie, żeby nie dało się przemycić własnego promptu.
+  function validateInput(input) {
+    const fail = (error) => ({ ok: false, error });
+    if (!input || typeof input !== 'object') return fail('Brak danych.');
+    const { key, scale, direction, progression, melody } = input;
+    if (typeof key !== 'string' || !/^[A-G](#|b)?$/.test(key)) return fail('Nieznana tonacja.');
+    if (!Object.prototype.hasOwnProperty.call(engine().SCALE_STEPS, scale)) return fail('Nieznana skala.');
+    if (!Object.prototype.hasOwnProperty.call(DIRECTIONS, direction)) return fail('Nieznany kierunek.');
+    if (!Array.isArray(progression) || !progression.length) return fail('Pusta progresja.');
+    if (progression.length > MAX_INPUT) return fail(`„Co jeśli?” przyjmuje najwyżej ${MAX_INPUT} akordów.`);
+    const degrees = progression.map(normalizeDegree);
+    if (!degrees.every((d) => engine().parseDegree(d, key))) return fail('Nie rozumiem tej progresji.');
+    const tops = degrees.map((_, i) => (Array.isArray(melody) && TOPS.indexOf(melody[i]) >= 0 ? melody[i] : null));
+    return { ok: true, value: { key, scale, direction, progression: degrees, melody: tops } };
+  }
+
+  // treść żądania do Messages API (input musi przejść przez validateInput)
+  function buildRequest(input) {
+    const chords = input.progression.map((d, i) => `${d} (top: ${input.melody[i] || 'any'})`).join(', ');
+    return {
+      model: MODEL,
+      max_tokens: 6000,
+      system: SYSTEM,
+      output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMA } },
+      messages: [{
+        role: 'user',
+        content: `Key: ${input.key} ${input.scale}\nProgression: ${chords}\nRequest: ${DIRECTIONS[input.direction].ask}`,
+      }],
+    };
+  }
+
+  function apiHeaders(apiKey) {
+    return { 'content-type': 'application/json', 'x-api-key': apiKey, 'anthropic-version': API_VERSION };
+  }
+
+  // odpowiedź Messages API → surowa lista propozycji
+  function readReply(body) {
+    if (!body || body.stop_reason !== 'end_turn') {
+      const why = body && body.stop_reason === 'refusal' ? 'Model odmówił odpowiedzi.' : 'Odpowiedź modelu jest niepełna.';
+      return { ok: false, error: why + ' Spróbuj jeszcze raz.' };
+    }
+    const text = (body.content || []).filter((b) => b.type === 'text').pop();
+    try {
+      const data = JSON.parse(text.text);
+      if (Array.isArray(data.variations)) return { ok: true, variations: data.variations };
+    } catch (_) { /* niżej wspólny komunikat */ }
+    return { ok: false, error: 'Nie umiem odczytać odpowiedzi modelu. Spróbuj jeszcze raz.' };
+  }
+
+  // Zostają tylko propozycje, które parser rozumie w całości, inne niż oryginał
+  // i niepowtarzające się. Niczego nie „naprawiamy” po cichu.
+  function cleanVariations(raw, input) {
+    const sig = (prog, mel) => prog.join('-') + '|' + mel.map((m) => m || '-').join('');
+    const seen = new Set([sig(input.progression, input.melody)]);
+    const out = [];
+    for (const v of Array.isArray(raw) ? raw : []) {
+      if (!v || !Array.isArray(v.chords) || !v.chords.length || v.chords.length > MAX_OUTPUT) continue;
+      const progression = v.chords.map((c) => normalizeDegree(c && c.degree));
+      if (!progression.every((d) => engine().parseDegree(d, input.key))) continue;
+      const melody = v.chords.map((c) => (TOPS.indexOf(c.top) >= 0 ? c.top : null));
+      const s = sig(progression, melody);
+      if (seen.has(s)) continue;
+      seen.add(s);
+      out.push({
+        title: String(v.title || 'Propozycja').slice(0, 60),
+        why: String(v.why || '').slice(0, 240),
+        progression, melody,
+      });
+      if (out.length === 3) break;
+    }
+    return out;
+  }
+
+  return {
+    MODEL, API_URL, MAX_INPUT, MAX_OUTPUT, DIRECTIONS,
+    validateInput, buildRequest, apiHeaders, readReply, cleanVariations,
+  };
+});

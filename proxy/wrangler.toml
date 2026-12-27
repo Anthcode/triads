@@ -1,0 +1,16 @@
+name = "triads-whatif"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+ALLOWED_ORIGIN = "https://anthcode.github.io"
+DAILY_LIMIT = "300"   # zapytań na dobę łącznie
+IP_LIMIT = "20"       # zapytań na dobę z jednego adresu
+
+[[durable_objects.bindings]]
+name = "QUOTA"
+class_name = "Quota"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Quota"]

@@ -153,6 +153,26 @@ button.play.lit { box-shadow: 0 0 0 4px var(--amber-soft); }
 .chip:hover { background: var(--amber); }
 .chip code { font-family: var(--mono); color: var(--ink-dim); }
 
+/* — „Co jeśli?”: wersje progresji od modelu — */
+.whatif { margin: 0 0 16px; }
+.wi-dirs, .wi-key, .wi-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.wi-dirs .chip:disabled { opacity: .4; cursor: progress; }
+.wi-key { margin-top: 10px; }
+.wi-key[hidden] { display: none; }
+.wi-key label { flex-basis: 100%; font-size: 13px; color: var(--ink-dim); text-transform: none; letter-spacing: 0; }
+.wi-key input { flex: 1 1 220px; min-width: 0; min-height: 44px; padding: 8px 14px; border: 2px solid var(--edge); border-radius: 999px; background: var(--panel); color: var(--ink); font: 16px var(--mono); }
+#wi-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; margin-top: 10px; }
+#wi-list:empty { display: none; }
+.wi-card { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 2px solid var(--edge); border-radius: var(--radius); background: var(--panel); }
+.wi-card.mine { border-style: dashed; }
+.wi-card h3 { margin: 0; font-size: 16px; }
+.wi-card p { margin: 0; font-size: 13px; color: var(--ink-dim); }
+.wi-chords { display: flex; flex-wrap: wrap; gap: 4px; }
+.wi-chords span { padding: 3px 8px; border: 1.5px solid var(--line); border-radius: 10px; text-align: center; }
+.wi-chords b { display: block; font-size: 15px; }
+.wi-chords i { display: block; font: 11px var(--mono); color: var(--ink-dim); }
+.wi-actions { margin-top: auto; }
+
 /* — propozycje „co dalej?” — */
 .suggest { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
 .suggest-label { font: 700 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-dim); }
@@ -411,6 +431,9 @@ button, .chip, label.opt { touch-action: manipulation; -webkit-tap-highlight-col
   #m-cap { order: 3; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; margin: 6px 4px 0; font: 12px var(--mono); color: var(--ink-dim); }
   #m-cap b { color: var(--flame-text); }
   #prog-out { order: 4; }
+  #whatif { order: 9; margin-top: 14px; }
+  #wi-dirs .suggest-label { flex-basis: 100%; }
+  #wi-list { grid-template-columns: 1fr; }
   #prog-out .cost, #prog-out .fulltab { display: none; }
   #prog-out .flow { display: none; }
   #pane-prog[data-view="chords"] .flow { display: grid; grid-template-columns: 1fr; margin-top: 10px; }
@@ -631,6 +654,16 @@ button, .chip, label.opt { touch-action: manipulation; -webkit-tap-highlight-col
       <span class="suggest-label">Co dalej?</span>
     </div>
     <div class="chips" id="presets"></div>
+    <div class="whatif" id="whatif">
+      <div class="wi-dirs" id="wi-dirs" role="group" aria-label="Co jeśli?"><span class="suggest-label">Co jeśli?</span></div>
+      <form class="wi-key" id="wi-key" hidden>
+        <label for="wi-keyinput">Prototyp: wklej swój klucz API Anthropic. Zostaje w tej karcie przeglądarki i trafia tylko do api.anthropic.com. Zapytania obciążają Twoje konto.</label>
+        <input type="password" id="wi-keyinput" autocomplete="off" placeholder="sk-ant-…">
+        <button class="btn" type="submit">Użyj klucza</button>
+      </form>
+      <p class="hint" id="wi-status" role="status" hidden></p>
+      <div id="wi-list"></div>
+    </div>
     <div class="melody" id="melody-row" hidden></div>
 
     <div id="transport-home">
@@ -716,6 +749,7 @@ button, .chip, label.opt { touch-action: manipulation; -webkit-tap-highlight-col
 <div class="m-only" id="m-sheet" role="dialog" aria-modal="true" aria-label="Dodaj akord" hidden></div>
 <div class="m-only" id="m-undo" hidden><span>Usunięto akord</span><button type="button" class="m-btn">Cofnij</button></div>
 
+<script src="whatif.js"></script>
 <script>
 /* === engine.js — czysty, deterministyczny silnik (testowalny w Node i w przeglądarce) === */
 (function (root, factory) {
@@ -2627,6 +2661,7 @@ function renderDiatonics() {
 function generate() {
   buildPlan();
   Mobile.sync();
+  WhatIfUI.refresh();
   saveLater();
 }
 function buildPlan() {
@@ -2781,7 +2816,7 @@ function previewSuggestion(s, btn) {
     toast(`Brak voicingów dla ${target.name} w progach ${state.fmin}–${state.fmax}`);
     return;
   }
-  Audio.stop(); FretboardView.halt();
+  Audio.stop(); FretboardView.halt(); WhatIfUI.quiet();
   document.querySelectorAll('.schip-play.lit').forEach((b) => b.classList.remove('lit'));
   btn.classList.add('lit');
   const unlit = () => btn.classList.remove('lit');
@@ -2811,7 +2846,7 @@ function startPlayback(loop) {
   if (!state.plan) generate();
   if (!state.plan) return;
   lastLoop = loop;
-  Audio.stop();
+  Audio.stop(); WhatIfUI.quiet();
   $('#stop').disabled = false; $('#play').disabled = true; $('#practice').disabled = true;
   FretboardView.arm({ bpm: Number($('#bpm').value), loop, pattern: state.pattern });
   Audio.playProgression(state.plan.voicings, {
@@ -2931,6 +2966,181 @@ function applySharedState() {
   if (dec.fmin !== undefined) { state.fmin = dec.fmin; state.fmax = dec.fmax; }
   return dec;
 }
+
+/* === whatif-ui — „Co jeśli?”: wersje własnej progresji do odsłuchu i porównania ===
+   Zapytanie i sprawdzanie odpowiedzi: whatif.js. */
+const WHATIF_PROXY = '';        // adres pośrednika (proxy/README.md); pusty = klucz użytkownika
+const WhatIfUI = (() => {
+  const KEY_STORE = 'triads-api-key';
+  let base = null, variations = [], previous = null, pending = null, busy = false, lit = null;
+  const make = (tag, cls, text) => {
+    const e = document.createElement(tag);
+    if (tag === 'button') e.type = 'button';
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;      // tekst z modelu nigdy jako HTML
+    return e;
+  };
+  const apiKey = () => { try { return sessionStorage.getItem(KEY_STORE) || ''; } catch (_) { return ''; } };
+  const tokens = () => $('#progtext').value.split(/[\s,|–—-]+/).filter(Boolean);
+  const current = () => ({ progression: tokens(), melody: tokens().map((_, i) => state.melody[i] || null) });
+
+  function status(text) { $('#wi-status').textContent = text || ''; $('#wi-status').hidden = !text; }
+
+  // chwyty dla wersji; gdy melodii nie da się zagrać w filtrach, plan bez niej
+  function planFor(v) {
+    const parsed = Engine.parseProgression(v.progression.join('-'), state.key);
+    if (!parsed.ok) return null;
+    const chords = parsed.chords.map(forType);
+    for (const melody of [v.melody, []]) {
+      const plan = Engine.planProgression(chords, state.set, Object.assign(opts(), { melody }));
+      if (plan.ok) return { chords, voicings: plan.voicings, melody };
+    }
+    return null;
+  }
+
+  function quiet() {
+    if (lit) { lit.classList.remove('lit'); lit.textContent = '▶ Posłuchaj'; lit = null; }
+  }
+
+  function listenButton(plan) {
+    const b = make('button', 'btn', '▶ Posłuchaj');
+    b.addEventListener('click', () => {
+      const again = lit === b;
+      Audio.stop(); transportIdle(); FretboardView.halt(); quiet();
+      if (again) return;
+      lit = b; b.classList.add('lit'); b.textContent = '■ Stop';
+      Audio.playProgression(plan.voicings,
+        { bpm: Number($('#bpm').value), beatsPerChord: 2, metronome: false, countIn: false, loop: false },
+        { onChord() {}, onEnd: quiet, onStart() {} });
+    });
+    return b;
+  }
+
+  function card(title, why, plan, cls) {
+    const c = make('article', 'wi-card' + (cls ? ' ' + cls : ''));
+    c.appendChild(make('h3', '', title));
+    const row = make('div', 'wi-chords');
+    plan.chords.forEach((ch, i) => {
+      const box = make('span');
+      const top = plan.voicings[i].noteNames[plan.voicings[i].noteNames.length - 1];
+      box.append(make('b', '', ch.name), make('i', '', `${ch.roman} · góra ${top}`));
+      row.appendChild(box);
+    });
+    c.appendChild(row);
+    if (why) c.appendChild(make('p', '', why));
+    const actions = make('div', 'wi-actions');
+    actions.appendChild(listenButton(plan));
+    c.appendChild(actions);
+    return { el: c, actions };
+  }
+
+  function apply(next) {
+    Audio.stop(); transportIdle(); quiet();
+    $('#progtext').value = next.progression.join('-');
+    state.melody = next.melody.slice();
+    generate();
+  }
+
+  function refresh() {
+    const list = $('#wi-list');
+    quiet();
+    list.innerHTML = '';
+    if (!base) return;
+    const own = planFor(base);
+    if (own) {
+      const mine = card('Twoja wersja', '', own, 'mine');
+      if (previous) {
+        const back = make('button', 'btn', '↩ Wróć do niej');
+        back.addEventListener('click', () => { const p = previous; previous = null; apply(p); });
+        mine.actions.appendChild(back);
+      }
+      list.appendChild(mine.el);
+    }
+    for (const v of variations) {
+      const plan = planFor(v);
+      if (!plan) continue;
+      const c = card(v.title, v.why, plan);
+      const use = make('button', 'btn primary', 'Użyj');
+      use.addEventListener('click', () => {
+        previous = previous || base;
+        apply({ progression: v.progression, melody: plan.melody.length ? v.melody : [] });
+        toast('Wstawiono do progresji');
+      });
+      c.actions.appendChild(use);
+      list.appendChild(c.el);
+    }
+  }
+
+  async function call(input) {
+    const key = apiKey();
+    const res = await fetch(WHATIF_PROXY || WhatIf.API_URL, {
+      method: 'POST',
+      headers: WHATIF_PROXY ? { 'content-type': 'application/json' }
+        : Object.assign(WhatIf.apiHeaders(key), { 'anthropic-dangerous-direct-browser-access': 'true' }),
+      body: JSON.stringify(WHATIF_PROXY ? input : WhatIf.buildRequest(input)),
+      signal: AbortSignal.timeout ? AbortSignal.timeout(60000) : undefined,
+    });
+    if (res.status === 401 && !WHATIF_PROXY) {
+      try { sessionStorage.removeItem(KEY_STORE); } catch (_) { /* nic do usunięcia */ }
+      $('#wi-key').hidden = false;
+      throw new Error('Klucz API został odrzucony. Wklej go jeszcze raz.');
+    }
+    if (res.status === 429) throw new Error('Limit zapytań wyczerpany. Spróbuj później.');
+    const body = await res.json().catch(() => null);
+    if (!res.ok) throw new Error('Nie udało się zapytać modelu (błąd ' + res.status + ').');
+    return body;
+  }
+
+  async function ask(direction) {
+    if (busy) return;
+    const now = current();
+    const checked = WhatIf.validateInput(Object.assign({ key: state.key, scale: state.scale, direction }, now));
+    if (!checked.ok) { status(checked.error); return; }
+    if (!WHATIF_PROXY && !apiKey()) {
+      pending = direction; $('#wi-key').hidden = false; $('#wi-keyinput').focus();
+      return;
+    }
+    busy = true;
+    document.querySelectorAll('#wi-dirs button').forEach((b) => { b.disabled = true; });
+    status('Szukam trzech wersji…');
+    try {
+      const reply = WhatIf.readReply(await call(checked.value));
+      if (!reply.ok) throw new Error(reply.error);
+      const found = WhatIf.cleanVariations(reply.variations, checked.value).filter(planFor);
+      if (!found.length) throw new Error('Żadna propozycja nie nadaje się do zagrania. Spróbuj jeszcze raz.');
+      base = { progression: checked.value.progression, melody: checked.value.melody };
+      variations = found; previous = null;
+      status('');
+      refresh();
+    } catch (e) {
+      const network = e.name === 'TypeError' || e.name === 'TimeoutError' || e.name === 'AbortError';
+      status(network ? 'Brak połączenia z modelem. Spróbuj jeszcze raz.' : e.message);
+    } finally {
+      busy = false;
+      document.querySelectorAll('#wi-dirs button').forEach((b) => { b.disabled = false; });
+    }
+  }
+
+  function init() {
+    for (const [id, d] of Object.entries(WhatIf.DIRECTIONS)) {
+      const b = make('button', 'chip', d.label);
+      b.addEventListener('click', () => ask(id));
+      $('#wi-dirs').appendChild(b);
+    }
+    $('#wi-key').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const v = $('#wi-keyinput').value.trim();
+      if (!v) return;
+      try { sessionStorage.setItem(KEY_STORE, v); }
+      catch (_) { status('Ta przeglądarka nie pozwala zapamiętać klucza (tryb prywatny?).'); return; }
+      $('#wi-keyinput').value = ''; $('#wi-key').hidden = true;
+      if (pending) ask(pending);
+      pending = null;
+    });
+  }
+
+  return { init, refresh, quiet };
+})();
 
 /* === mobile.js — układ telefonu dla Progresji ===
    Kafle akordów są edytorem: piszą do tego samego pola #progtext i state.melody,
@@ -3387,6 +3597,7 @@ function init() {
 
   $('#ctl-toggle').addEventListener('click', toggleControls);
   Mobile.init();
+  WhatIfUI.init();
   if (lastPane) showPane(lastPane);
   ['change', 'click'].forEach((t) => document.addEventListener(t, saveLater));
   window.addEventListener('pagehide', save);
