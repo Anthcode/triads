@@ -662,5 +662,25 @@ assert(E.encodeShareState({ ctype: 'triad' }) === 'ct=triad' && E.encodeShareSta
   && E.decodeShareState('ct=sept').state.ctype === undefined, 'nieznany typ akordu odrzucany w obie strony');
 assert(E.encodeShareState({ key: 'C', ctype: 'dyad3', set: '42' }) === 'k=C&ct=dyad3&ss=42', 'ct stoi między skalą a zestawem (stała kolejność)');
 
+section('Melodia na górze');
+const melCh = E.parseProgression('I-V-vi-IV', 'C').chords;
+const topPc = (v) => E.mod12(v.midis[v.midis.length - 1]);
+const mel = ['3', '5', '1', '3'];
+const melPlan = E.planProgression(melCh, '321', { maxFret: 12, melody: mel });
+assert(melPlan.ok && melPlan.voicings.every((v, i) => topPc(v) === E.memberPc(melCh[i], mel[i])), 'w sopranie jest zadany składnik każdego akordu');
+assert(melPlan.voicings.every(v => v.stringSet === '321' || v.stringSet === '432'), 'tylko wybrany zestaw i sąsiednie');
+const plain = E.planProgression(melCh, '321', { maxFret: 12 });
+assert(JSON.stringify(E.planProgression(melCh, '321', { maxFret: 12, melody: [null, null, null, null] })) === JSON.stringify(plain), 'pusta melodia = dawny plan');
+assert(plain.voicings.every(v => v.stringSet === '321'), 'bez melodii plan zostaje na wybranym zestawie');
+assert(E.neighbourSets('432').join() === '321,432,543' && E.neighbourSets('42').join() === '31,42,53', 'sąsiednie zestawy zachowują układ strun');
+const p5 = E.triadToDyad(melCh[0], 'fifth');
+assert(E.memberPc(p5, '3') === null && E.memberPc(p5, '5') === 7, 'power chord nie ma tercji w melodii');
+assert(!E.planProgression(melCh, '321', { maxFret: 12, inversionFilter: 'root', melody: ['1'] }).ok, 'melodia sprzeczna z filtrem przewrotów = brak planu');
+const moving = E.animState(melPlan.voicings.length ? 2.9 : 0, melPlan.voicings, E.progressionSchedule(melPlan.voicings, { bpm: 80 }));
+assert(moving.dots.every(d => d.string >= 1 && d.string <= 4), 'animacja przy zmianie strun zostaje w obu zestawach');
+const melRt = E.decodeShareState(E.encodeShareState({ melody: ['3', null, '1'] })).state.melody;
+assert(JSON.stringify(melRt) === '["3",null,"1"]', 'roundtrip melodii w linku');
+assert(E.encodeShareState({ melody: [null] }) === '' && E.decodeShareState('m=9,x').state.melody.every(x => x === null), 'pusta i śmieciowa melodia');
+
 console.log(`\n${'='.repeat(40)}\nWynik: ${pass} ✔ / ${fail} ✘  (razem ${pass + fail})`);
 process.exit(fail ? 1 : 0);

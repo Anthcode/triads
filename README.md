@@ -15,6 +15,7 @@ Najważniejsze możliwości:
 - Praca na diatonice tonacji w skalach durowej, molowej naturalnej, harmonicznej i melodycznej.
 - Parsowanie progresji zapisanych cyframi rzymskimi, na przykład `I-V-vi-IV` albo `i-bVII-bVI-V`.
 - Automatyczne układanie voicingów z minimalnym prowadzeniem głosów.
+- Melodia na górze: dla każdego akordu progresji można wybrać, czy w sopranie ma być pryma, tercja czy kwinta. Plan korzysta wtedy także z sąsiednich zestawów strun i unika dużych skoków melodii; wybór zapisuje się w linku (`m=`).
 - Sugestie „co dalej?” dla kolejnego stopnia progresji na podstawie heurystyk harmonicznych i korpusu popularnych wzorców.
 - Odtwarzanie pojedynczych voicingów i całych progresji przez Web Audio, z rytmami, metronomem, count-inem i opcjonalnym pogłosem.
 - Tryb Sceny do grania i prezentacji progresji na dużym, animowanym gryfie.
@@ -76,7 +77,7 @@ Następnie otwórz adres `http://localhost:8000/` i załaduj plik aplikacji. Sam
 
 ## Jakość i testy
 
-PRD opisuje szeroki zestaw testów obejmujących między innymi enharmonię, rozpoznawanie przewrotów, planowanie voice leadingu, stroje alternatywne, geometrię gryfu, animację, share-state i audio scheduling. Aktualny zestaw to 223 asercji (w tym diady: budowa, redukcja z triad, voicingi na parach strun, voice leading, rytmy, rozpoznawanie dwudźwięków i share-state), co pokazuje, że projekt od początku był traktowany nie jako jednorazowy hack, ale jako mały, solidny silnik muzyczny.
+PRD opisuje szeroki zestaw testów obejmujących między innymi enharmonię, rozpoznawanie przewrotów, planowanie voice leadingu, stroje alternatywne, geometrię gryfu, animację, share-state i audio scheduling. Aktualny zestaw to 233 asercji (w tym diady: budowa, redukcja z triad, voicingi na parach strun, voice leading, rytmy, rozpoznawanie dwudźwięków i share-state), co pokazuje, że projekt od początku był traktowany nie jako jednorazowy hack, ale jako mały, solidny silnik muzyczny.
 
 ## Licznik odwiedzin
 
