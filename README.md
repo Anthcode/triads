@@ -22,6 +22,8 @@ Najważniejsze możliwości:
 - Karta Gryf, w której można kliknąć dźwięki na podstrunnicy, rozpoznać triadę (albo diadę, gdy wybrany jest typ „diada”) i dopisać ją do progresji.
 - Przełącznik typu akordu (triada / diada – kwinty / diada – tercje), który jednym ruchem zamienia całą progresję np. na power chordy — funkcje harmoniczne i cyfry rzymskie zostają te same.
 - Udostępnianie stanu aplikacji przez URL dzięki funkcji „Kopiuj link”.
+- Osobny układ na telefon: akordy progresji jako kafle do edycji, pionowy klikalny gryf i pasek odtwarzania pod kciukiem.
+- Progresja i ustawienia zostają po odświeżeniu strony (`localStorage`, link ma pierwszeństwo), a ekran nie gaśnie podczas grania.
 
 ## Jak działa
 

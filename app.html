@@ -285,7 +285,8 @@ body.stage-on #stage > *:nth-child(4) { animation-delay: 0.18s; }
 .melody label { text-transform: none; }   /* vi ≠ VI */
 .melody .hint { flex-basis: 100%; margin: 0; }
 
-.ctl-toggle { display: none; }
+.ctl-toggle, .m-only, .m-home { display: none; }
+.topline { display: contents; }
 button, .chip, label.opt { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 
 /* — telefony i wąskie okna — */
@@ -378,6 +379,165 @@ button, .chip, label.opt { touch-action: manipulation; -webkit-tap-highlight-col
   .tab { font-size: 13px; }
 }
 
+/* === układ telefonu: Progresja z kaflami akordów, pionowy gryf, zwarte karty === */
+@media (max-width: 700px) {
+  header { display: none; }
+  .topline { display: flex; gap: 8px; align-items: center; padding-top: calc(10px + env(safe-area-inset-top)); }
+  .topline .ctl-toggle { margin: 0; flex: 1; min-width: 0; min-height: 48px; }
+  .m-home {
+    display: flex; flex: none; width: 48px; height: 48px; align-items: center; justify-content: center;
+    border: 2px solid var(--edge); border-radius: 50%; background: var(--panel); color: var(--ink);
+    font-size: 20px; text-decoration: none;
+  }
+  #ctl-summary { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ctl-toggle b { font-size: 0; }
+  .ctl-toggle b::after { content: '▾'; font-size: 15px; }
+  .ctl-toggle[aria-expanded="true"] b::after { content: '▴'; }
+  svg { -webkit-tap-highlight-color: transparent; }
+  .m-only { display: block; }
+  .m-only[hidden] { display: none; }
+  body { padding-bottom: calc(176px + env(safe-area-inset-bottom)); }
+
+  /* — Progresja — */
+  #pane-prog.active { display: flex; flex-direction: column; }
+  #pane-prog > * { min-width: 0; }
+  #pane-prog .progrow, #suggest-row, #presets, #melody-row { display: none; }
+  #pane-prog .m-view { order: 1; display: flex; gap: 3px; padding: 3px; border: 2px solid var(--edge); border-radius: 999px; }
+  .m-view button { flex: 1; min-height: 40px; border: 0; border-radius: 999px; background: none; color: var(--ink); font: 800 14px var(--display); }
+  .m-view button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+  #fb-home { order: 2; }
+  #fb-home #fb-wrap { margin-top: 10px; }
+  #fb-home .fretboard .cap { display: none; }
+  #m-cap { order: 3; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; margin: 6px 4px 0; font: 12px var(--mono); color: var(--ink-dim); }
+  #m-cap b { color: var(--flame-text); }
+  #prog-out { order: 4; }
+  #prog-out .cost, #prog-out .fulltab { display: none; }
+  #prog-out .flow { display: none; }
+  #pane-prog[data-view="chords"] .flow { display: grid; grid-template-columns: 1fr; margin-top: 10px; }
+  #pane-prog[data-view="tab"] #prog-out .fulltab { display: block; }
+  #pane-prog[data-view="chords"] #fb-home, #pane-prog[data-view="tab"] #fb-home,
+  #pane-prog[data-view="chords"] #m-cap, #pane-prog[data-view="tab"] #m-cap { display: none; }
+  #m-strip-head { order: 5; display: flex; justify-content: space-between; align-items: center; margin-top: 8px; font: 700 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-dim); }
+  #m-strip-head button { min-height: 40px; border: 0; background: none; color: var(--ink-dim); font: inherit; letter-spacing: inherit; text-transform: inherit; }
+  #m-strip { order: 6; display: flex; gap: 6px; overflow-x: auto; padding: 2px 4px 6px 2px; scrollbar-width: none; }
+  .m-chord {
+    flex: 1 0 68px; max-width: 110px; min-height: 92px; padding: 6px 2px; cursor: pointer;
+    border: 2px solid var(--edge); border-radius: 16px; background: var(--panel); color: var(--ink); font-family: var(--display);
+  }
+  .m-chord b { display: block; font-size: 24px; line-height: 1.15; font-weight: 800; white-space: nowrap; }
+  .m-chord.long b { font-size: 16px; }
+  .m-chord i { display: block; font: 700 12px var(--mono); }
+  .m-chord u { display: block; margin: 5px 6px 0; padding-top: 3px; border-top: 1px solid var(--line); text-decoration: none; font: 11px var(--mono); color: var(--ink-dim); }
+  .m-chord.on { background: var(--amber); color: #15110c; box-shadow: 3px 3px 0 var(--edge); }
+  .m-chord.on u { color: #15110c; border-color: #15110c66; }
+  .m-chord.add { flex: 0 0 52px; border-style: dashed; background: none; font-size: 30px; }
+  #m-edit { order: 7; margin-top: 4px; padding: 12px; border: 2px solid var(--edge); border-radius: 20px; background: var(--panel); scroll-margin-bottom: calc(150px + env(safe-area-inset-bottom)); }
+  #m-hint { order: 8; margin: 4px 0 0; }
+  .m-row { display: flex; gap: 6px; margin-top: 8px; }
+  .m-row button, .m-btn {
+    flex: 1; min-width: 0; min-height: 46px; padding: 4px; cursor: pointer;
+    border: 2px solid var(--edge); border-radius: 999px; background: var(--panel-2); color: var(--ink); font: 800 14px var(--display);
+  }
+  .m-row button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+  .m-row button:disabled { opacity: .35; }
+
+  /* pasek odtwarzania nad zakładkami */
+  #m-player {
+    display: flex; gap: 6px; position: fixed; z-index: 41; padding: 6px;
+    left: max(8px, env(safe-area-inset-left)); right: max(8px, env(safe-area-inset-right));
+    bottom: calc(72px + env(safe-area-inset-bottom));
+    background: var(--panel); border: 2px solid var(--edge); border-radius: 999px; box-shadow: 0 6px 22px #0003;
+  }
+  #m-player[hidden] { display: none; }
+  #m-player button { flex: none; width: 46px; height: 46px; border: 2px solid var(--edge); border-radius: 999px; background: var(--panel-2); color: var(--ink); font: 800 17px var(--display); cursor: pointer; }
+  #m-player #m-play { flex: 1; width: auto; min-width: 0; background: var(--flame); color: #15110c; font-size: 15px; }
+  #m-player button:disabled { opacity: .35; }
+  #m-player #m-play { white-space: nowrap; }
+  .m-tempo { display: flex; align-items: center; border: 2px solid var(--edge); border-radius: 999px; }
+  #m-player .m-tempo button { border: 0; width: 34px; height: 42px; background: none; }
+  .m-tempo span { min-width: 30px; text-align: center; font: 700 14px var(--mono); }
+
+  /* arkusze wysuwane z dołu */
+  .m-veil { display: block; position: fixed; inset: 0; z-index: 44; background: #15110c99; }
+  .m-veil[hidden] { display: none; }
+  #m-sheet, body.m-gear #transport-home {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 45; max-height: 86vh; overflow-y: auto; overscroll-behavior: contain;
+    padding: 12px 12px calc(18px + env(safe-area-inset-bottom));
+    background: var(--bg); border-top: 2px solid var(--edge); border-radius: 26px 26px 0 0;
+  }
+  #m-sheet[hidden] { display: none; }
+  #transport-home { display: none; }
+  body.m-gear #transport-home { display: block; }
+  body.m-gear #pane-prog > #transport-home { order: 9; }
+  #transport-home .transport { margin: 0; }
+  #transport-home #play, #transport-home #practice, #transport-home #stop, #transport-home .bpm, #transport-home #stagebtn { display: none; }
+  #transport-home .transport > button { grid-column: span 3; }
+  #m-sheet h4 { display: flex; justify-content: space-between; align-items: center; margin: 14px 2px 6px; font: 700 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-dim); }
+  .m-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .m-grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .m-pick { min-height: 56px; padding: 4px 2px; border: 2px solid var(--edge); border-radius: 14px; background: var(--panel); color: var(--ink); font-family: var(--display); cursor: pointer; }
+  .m-pick b { display: block; font-size: 17px; line-height: 1.15; overflow-wrap: anywhere; }
+  .m-pick i { font: 700 12px var(--mono); }
+  .m-sug { display: flex; flex-direction: column; gap: 4px; }
+  .m-sug .m-listen { min-height: 40px; border: 2px solid var(--edge); border-radius: 999px; background: var(--amber); color: #15110c; font-weight: 800; }
+  .m-sug .m-listen.lit { background: var(--flame); }
+  .m-line { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; min-height: 48px; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--ink); font: 800 15px var(--display); text-align: left; }
+  .m-line code { font: 13px var(--mono); color: var(--ink-dim); }
+  .m-manual { display: flex; gap: 8px; }
+  .m-manual input { flex: 1; min-width: 0; font-family: var(--mono) !important; }
+  .m-manual .m-btn { flex: none; padding: 0 18px; }
+  #m-undo { display: flex; align-items: center; gap: 12px; position: fixed; z-index: 46; left: 12px; right: 12px; bottom: calc(142px + env(safe-area-inset-bottom)); padding: 8px 8px 8px 18px; background: var(--ink); color: var(--bg); border-radius: 999px; font-weight: 600; }
+  #m-undo[hidden] { display: none; }
+  #m-undo .m-btn { flex: none; margin-left: auto; padding: 0 18px; background: var(--amber); color: #15110c; }
+  .toast { bottom: calc(148px + env(safe-area-inset-bottom)); }
+
+  /* — karty: diagram obok opisu, tabulatura na żądanie — */
+  .cards { grid-template-columns: 1fr; gap: 8px; }
+  .flow { grid-template-columns: 1fr; }
+  .card:not(.ex-card) { display: grid; grid-template-columns: minmax(0, 1fr) 120px; grid-template-rows: auto auto 1fr auto; column-gap: 10px; padding: 10px 12px; }
+  .card:not(.ex-card) .row { grid-column: 1; grid-row: 1; flex-direction: row-reverse; justify-content: flex-end; gap: 12px; }
+  .card:not(.ex-card) > svg { grid-column: 2; grid-row: 1 / 4; margin: 0; }
+  .card:not(.ex-card) .notes { grid-column: 1; grid-row: 2; }
+  .card .m-tabbtn { display: block; grid-column: 1; grid-row: 3; align-self: end; justify-self: start; min-height: 40px; padding: 0; border: 0; background: none; color: var(--flame-text); font: 700 12px var(--mono); cursor: pointer; }
+  .card:not(.ex-card) .tabtxt { display: none; grid-column: 1 / -1; grid-row: 4; margin-top: 8px; }
+  .card.show-tab .tabtxt { display: block; }
+
+  /* — Diatonika — */
+  .degrees { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+  .deg { padding: 8px 0; text-align: center; border-radius: 12px; min-width: 0; }
+  .deg.sel { box-shadow: none; }
+  .deg .ns { display: none; }
+  .deg .roman { font-size: 16px; }
+  .deg .nm { font-size: 12px; overflow-wrap: anywhere; }
+  #pane-dia > .hint { display: none; }
+  #m-dia-add { display: block; width: 100%; margin: 10px 0; flex: none; background: var(--amber); color: #15110c; }
+
+  /* — Gryf pionowo — */
+  .explore-bar { flex-wrap: nowrap; gap: 8px; }
+  .explore-bar .btn { padding-inline: 12px; white-space: nowrap; }
+  .explore-bar label.opt { font-size: 13px; line-height: 1.15; }
+  #ex-board { overflow: visible; }
+  #ex-board svg { min-width: 0; touch-action: manipulation; }
+  #ex-play .long { display: none; }
+  /* podpowiedź nad gryfem (stała wysokość, żeby gryf nie skakał), wynik przypięty nad zakładkami */
+  #pane-explore.active { display: flex; flex-direction: column; }
+  #ex-hint { order: 1; min-height: 40px; margin: 0 2px 8px; font-size: 13px; line-height: 1.45; }
+  #ex-board { order: 2; }
+  #ex-result { order: 3; position: fixed; z-index: 41; margin: 0; left: max(8px, env(safe-area-inset-left)); right: max(8px, env(safe-area-inset-right)); bottom: calc(72px + env(safe-area-inset-bottom)); }
+  #ex-result:empty { display: none; }
+  #ex-result .ex-card { max-width: none; box-shadow: 0 6px 22px #0003; }
+  #ex-result .notes { display: none; }
+  #ex-result .row { margin: 0; }
+  #ex-result .ex-actions { margin-top: 8px; flex-wrap: nowrap; }
+}
+
+@media (max-width: 360px) {
+  #m-player { gap: 4px; padding: 5px; }
+  #m-player button { width: 40px; height: 44px; }
+  #m-player #m-play span { display: none; }
+  #m-player .m-tempo button { width: 28px; }
+}
+
 /* — telefon w poziomie: scena musi się zmieścić na niskim ekranie — */
 @media (max-height: 500px) and (orientation: landscape) {
   #stage { overflow-y: auto; gap: 4px; padding-block: 6px; }
@@ -405,9 +565,12 @@ button, .chip, label.opt { touch-action: manipulation; -webkit-tap-highlight-col
        i progresje z minimalnym prowadzeniem głosów — także do posłuchania.</p>
   </header>
 
+  <div class="topline">
   <button type="button" class="ctl-toggle" id="ctl-toggle" aria-expanded="false" aria-controls="controls">
     <span id="ctl-summary"></span><b id="ctl-label">Ustawienia ▾</b>
   </button>
+  <a class="m-home" href="index.html" aria-label="Strona główna">⌂</a>
+  </div>
   <div class="controls" id="controls">
     <div class="ctrl"><label for="tuning">Strój</label><select id="tuning"></select></div>
     <div class="ctrl"><label for="key">Tonacja</label><select id="key"></select></div>
@@ -493,13 +656,24 @@ button, .chip, label.opt { touch-action: manipulation; -webkit-tap-highlight-col
     <div id="fb-home"><div id="fb-wrap"></div></div>
 
     <div id="prog-out"></div>
+
+    <div class="m-only m-view" role="group" aria-label="Widok progresji">
+      <button type="button" data-view="neck" aria-pressed="true">Gryf</button>
+      <button type="button" data-view="chords" aria-pressed="false">Chwyty</button>
+      <button type="button" data-view="tab" aria-pressed="false">Tabulatura</button>
+    </div>
+    <div class="m-only" id="m-cap"></div>
+    <div class="m-only" id="m-strip-head"><span>Progresja</span><button type="button" id="m-ready">Gotowe ▸</button></div>
+    <div class="m-only" id="m-strip" role="group" aria-label="Akordy progresji"></div>
+    <div class="m-only" id="m-edit" hidden></div>
+    <p class="m-only hint" id="m-hint">Dotknij akordu, żeby go zmienić. Pomarańczowe kółka pokazują, dokąd idą palce.</p>
   </section>
 
   <!-- GRYF — klikalny gryf z rozpoznawaniem triad -->
   <section id="pane-explore" class="pane">
     <div class="explore-bar">
       <label class="opt"><input type="checkbox" id="ex-scale" checked> nakładka skali</label>
-      <button class="btn" id="ex-play" disabled>▶ Zagraj zaznaczone</button>
+      <button class="btn" id="ex-play" disabled>▶ Zagraj<span class="long"> zaznaczone</span></button>
       <button class="btn" id="ex-clear" disabled>Wyczyść</button>
     </div>
     <div id="ex-board" class="fretboard"></div>
@@ -529,6 +703,18 @@ button, .chip, label.opt { touch-action: manipulation; -webkit-tap-highlight-col
   <div class="stage-dock"><div class="glass" id="stage-dock"></div></div>
 </div>
 <div class="toast" id="toast"></div>
+<div class="m-only" id="m-player" hidden>
+  <button type="button" id="m-play" aria-label="Odtwórz">▶<span> Odtwórz</span></button>
+  <button type="button" id="m-loop" aria-label="Ćwicz w pętli">↻</button>
+  <div class="m-tempo">
+    <button type="button" id="m-slower" aria-label="Wolniej">−</button><span id="m-bpm">80</span><button type="button" id="m-faster" aria-label="Szybciej">+</button>
+  </div>
+  <button type="button" id="m-gear" aria-label="Rytm i opcje">⚙</button>
+  <button type="button" id="m-stage" aria-label="Tryb Sceny">⛶</button>
+</div>
+<div class="m-only m-veil" id="m-veil" hidden></div>
+<div class="m-only" id="m-sheet" role="dialog" aria-modal="true" aria-label="Dodaj akord" hidden></div>
+<div class="m-only" id="m-undo" hidden><span>Usunięto akord</span><button type="button" class="m-btn">Cofnij</button></div>
 
 <script>
 /* === engine.js — czysty, deterministyczny silnik (testowalny w Node i w przeglądarce) === */
@@ -1756,6 +1942,7 @@ const FretboardView = (() => {
   let t0 = 0, loop = false, firstPass = true, active = false, armed = null;
   let raf = 0, lastT = -1e9, lastIdx = 0, restIdx = 0;
   let strums = [], glow = {}, vib = {};
+  let ghostEl = null, ghostIdx = -1;
   let onIdx = null, lastHookIdx = -1;                  // subskrypcja UI: „gra akord nr i"
 
   const el = (n, a, parent) => {
@@ -1844,6 +2031,7 @@ const FretboardView = (() => {
                    'font-size': 12, 'text-anchor': 'middle' }, svg).textContent = names[s];
     }
 
+    ghostEl = el('g', {}, svg); ghostIdx = -1;      // telefon: dokąd pójdą palce
     // smugi (pod kropkami) + kropki-głosy (3 dla triady, 2 dla diady) + etykiety nut
     const nVoices = voicings[0].frets.length;
     trailEls = []; dotEls = []; lblEls = [];
@@ -1877,6 +2065,7 @@ const FretboardView = (() => {
 
   function applyState(st) {
     const idx = st.inTransition ? st.nextIndex : st.chordIndex;
+    if (idx !== ghostIdx) drawGhosts(idx);
     st.dots.forEach((d, v) => {
       const x = geo.dotX(d.fret), y = geo.stringY(d.string);
       const c = dotEls[v], l = lblEls[v], tr = trailEls[v];
@@ -1902,6 +2091,26 @@ const FretboardView = (() => {
     lastIdx = idx;
     if (capCur && chords && chords[idx]) capCur.textContent = `${chords[idx].roman} · ${chords[idx].name}`;
     if (onIdx && idx !== lastHookIdx) { lastHookIdx = idx; onIdx(idx); }
+  }
+
+  function drawGhosts(idx) {
+    ghostIdx = idx;
+    while (ghostEl.firstChild) ghostEl.removeChild(ghostEl.firstChild);
+    if (!narrow.matches || voicings.length < 2) return;
+    const a = voicings[idx], b = voicings[(idx + 1) % voicings.length];
+    b.frets.forEach((f, k) => {
+      const x = geo.dotX(f), y = geo.stringY(b.strings[k]);
+      const from = geo.dotX(a.frets[k]);
+      if (a.strings[k] === b.strings[k] && Math.abs(from - x) > 24) {
+        const d = from > x ? 1 : -1;
+        el('line', { x1: from - d * 10, y1: y, x2: x + d * 12, y2: y, stroke: '#ff5b22', 'stroke-width': 3, 'stroke-dasharray': '5 4' }, ghostEl);
+      }
+      el('circle', { cx: x, cy: y, r: 12, fill: 'none', stroke: '#ff5b22', 'stroke-width': 2 }, ghostEl);
+    });
+  }
+  function show(i) {
+    if (!voicings || !geo || Audio.playing || !voicings[i]) return;
+    restIdx = lastIdx = i; applyState(settled(i));
   }
 
   // statyczny podgląd (hover karty) — tylko gdy nic nie gra
@@ -2010,7 +2219,7 @@ const FretboardView = (() => {
     box.style.boxShadow = `0 0 ${Math.round(28 * k)}px rgba(255, 91, 34, ${(0.45 * k).toFixed(3)})`;
   }
 
-  return { build, clear, arm, start, preview, rest, halt,
+  return { build, clear, arm, start, preview, rest, halt, show,
            setOnIdx(cb) { onIdx = cb; } };
 })();
 
@@ -2033,7 +2242,8 @@ const FretboardExplorer = (() => {
     return e;
   };
 
-  let geo = null, svg = null, selLayer = null;
+  let geo = null, svg = null, selLayer = null, inner = null;
+  const upright = window.matchMedia('(max-width: 700px)');
   let sel = [];                                        // [{string, fret}] w kolejności klikania
 
   const openMidi = () => Engine.TUNINGS[state.tuning].open;
@@ -2050,7 +2260,8 @@ const FretboardExplorer = (() => {
     const box = byId('ex-board');
     if (!box) return;
     box.innerHTML = '';
-    geo = Engine.fretboardGeometry(windowRange());
+    geo = Engine.fretboardGeometry(upright.matches
+      ? Object.assign(windowRange(), { width: 660 }) : windowRange());
     const names = Engine.TUNINGS[state.tuning].names;
     const yTop = geo.stringY(1) - 16, yBot = geo.stringY(6) + 16;
     svg = el('svg', { viewBox: `0 0 ${geo.width} ${geo.height}`, role: 'img',
@@ -2096,6 +2307,15 @@ const FretboardExplorer = (() => {
 
     if (byId('ex-scale').checked) drawScaleOverlay();
     selLayer = el('g', {}, svg);
+    inner = null;
+    if (upright.matches) {
+      // obrót o 90°: E po lewej, siodełko na górze; napisy obracamy z powrotem
+      const H = geo.height;
+      inner = el('g', { transform: `matrix(0 1 -1 0 ${H} 0)` });
+      while (svg.firstChild) inner.appendChild(svg.firstChild);
+      svg.appendChild(inner);
+      svg.setAttribute('viewBox', `0 0 ${H} ${geo.width}`);
+    }
     svg.addEventListener('click', onClick);
     box.appendChild(svg);
 
@@ -2133,8 +2353,10 @@ const FretboardExplorer = (() => {
   function onClick(ev) {
     const r = svg.getBoundingClientRect();
     if (!r.width || !r.height) return;
-    const hit = geo.hitTest(((ev.clientX - r.left) / r.width) * geo.width,
-                            ((ev.clientY - r.top) / r.height) * geo.height);
+    const px = (ev.clientX - r.left) / r.width, py = (ev.clientY - r.top) / r.height;
+    const hit = inner
+      ? geo.hitTest(py * geo.width, geo.height - px * geo.height)
+      : geo.hitTest(px * geo.width, py * geo.height);
     if (hit) select(hit);
   }
 
@@ -2167,6 +2389,14 @@ const FretboardExplorer = (() => {
     renderResult(res);
   }
 
+  function turnLabels() {
+    if (!inner) return;
+    svg.querySelectorAll('text').forEach((t) => {
+      const x = Number(t.getAttribute('x')), y = Number(t.getAttribute('y')) - 4;
+      t.setAttribute('transform', `rotate(-90 ${x} ${y})`);
+    });
+  }
+
   function pcName(res) {
     const map = {};
     if (res && res.ok) {
@@ -2193,6 +2423,7 @@ const FretboardExplorer = (() => {
                      'text-anchor': 'middle' }, selLayer).textContent = nameOf(pc);
       }
     }
+    turnLabels();
   }
 
   function renderResult(res) {
@@ -2331,7 +2562,14 @@ function voicingCard(v, title) {
     </div>
     ${diagramSVG(v)}
     <div class="tabtxt">${tabText(v)}</div>
-    <div class="notes">bas→sopran: <b>${v.noteNames.join(' – ')}</b></div>`;
+    <div class="notes">bas→sopran: <b>${v.noteNames.join(' – ')}</b></div>
+    <button type="button" class="m-only m-tabbtn" aria-expanded="false">Pokaż tabulaturę ▾</button>`;
+  const tb = card.querySelector('.m-tabbtn');
+  tb.addEventListener('click', () => {
+    const open = card.classList.toggle('show-tab');
+    tb.textContent = open ? 'Ukryj tabulaturę ▴' : 'Pokaż tabulaturę ▾';
+    tb.setAttribute('aria-expanded', open);
+  });
   const btn = card.querySelector('.play');
   btn.addEventListener('click', () => {
     btn.classList.add('lit'); card.classList.add('playing');
@@ -2371,11 +2609,27 @@ function renderDiatonics() {
   const cards = $('#dia-cards');
   cards.innerHTML = '';
   const sel = tri[state.selDegree];
+  const addBtn = document.createElement('button');
+  addBtn.type = 'button'; addBtn.id = 'm-dia-add'; addBtn.className = 'm-only m-btn';
+  addBtn.textContent = `+ ${sel.name} do progresji`;
+  addBtn.addEventListener('click', () => {
+    const inp = $('#progtext');
+    inp.value = inp.value.trim() ? inp.value.trim() + '-' + sel.roman : sel.roman;
+    generate();
+    toast(`Dodano ${sel.roman} · ${sel.name}`);
+  });
+  const old = $('#m-dia-add'); if (old) old.remove();
+  cards.before(addBtn);
   Engine.voicingsForChord(sel, state.set, opts()).forEach((v) => cards.appendChild(voicingCard(v, sel.name)));
 }
 
 /* — zakładka Progresja — */
 function generate() {
+  buildPlan();
+  Mobile.sync();
+  saveLater();
+}
+function buildPlan() {
   const out = $('#prog-out');
   out.innerHTML = '';
   const parsed = Engine.parseProgression($('#progtext').value, state.key);
@@ -2577,6 +2831,8 @@ function toast(msg) {
 function showPane(id) {
   document.querySelectorAll('.tab').forEach((x) => x.classList.toggle('active', x.dataset.pane === id));
   document.querySelectorAll('.pane').forEach((p) => p.classList.toggle('active', p.id === id));
+  Mobile.pane(id);
+  saveLater();
 }
 
 /* — Tryb Sceny — */
@@ -2586,7 +2842,7 @@ function showPane(id) {
 // o tym, „co teraz gra" — to samo, które ustawia podpis pod gryfem).
 let stageOn = false;
 let lastChordIdx = 0;
-FretboardView.setOnIdx((i) => { lastChordIdx = i; if (stageOn) stageChord(i); });
+FretboardView.setOnIdx((i) => { lastChordIdx = i; if (stageOn) stageChord(i); Mobile.current(i); });
 
 function stageChord(idx) {
   const ch = state.planChords;
@@ -2662,7 +2918,8 @@ function copyLink() {
   }
 }
 function applySharedState() {
-  const dec = Engine.decodeShareState(location.hash).state;
+  // link ma pierwszeństwo; bez linka wracamy do ostatniej sesji
+  const dec = Engine.decodeShareState(location.hash || stored().share || '').state;
   if (dec.tuning) state.tuning = dec.tuning;
   if (dec.key && KEYS.indexOf(dec.key) >= 0) state.key = dec.key;   // tylko tonacje z selecta
   if (dec.scale) state.scale = dec.scale;
@@ -2673,6 +2930,321 @@ function applySharedState() {
   if (dec.melody) state.melody = dec.melody;
   if (dec.fmin !== undefined) { state.fmin = dec.fmin; state.fmax = dec.fmax; }
   return dec;
+}
+
+/* === mobile.js — układ telefonu dla Progresji ===
+   Kafle akordów są edytorem: piszą do tego samego pola #progtext i state.melody,
+   a resztę robi generate(). Na szerokim ekranie te elementy są ukryte. */
+const Mobile = (() => {
+  let selected = null, current = 0, undo = null, undoTimer = 0;
+  const tokens = () => $('#progtext').value.split(/[\s,|–—-]+/).filter(Boolean);
+  const chordsNow = () => {
+    const r = Engine.parseProgression($('#progtext').value, state.key);
+    return r.ok ? r.chords.map(forType) : [];
+  };
+  const make = (tag, cls, html) => {
+    const e = document.createElement(tag);
+    if (tag === 'button') e.type = 'button';
+    if (cls) e.className = cls;
+    if (html !== undefined) e.innerHTML = html;
+    return e;
+  };
+  const unit = (n) => n === 1 ? 'próg' : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'progi' : 'progów');
+  const moveCost = (a, b) => a.frets.reduce((s, f, k) => s + Math.abs(f - b.frets[k]), 0);
+
+  function setProgression(list, melody) {
+    $('#progtext').value = list.join('-');
+    state.melody = melody;
+    if (!list.length && Audio.playing) { Audio.stop(); transportIdle(); }
+    generate();
+  }
+  const melodyFor = (list) => list.map((_, i) => state.melody[i] || null);
+
+  function caption() {
+    const cap = $('#m-cap'), ch = state.planChords, plan = state.plan;
+    if (!plan || !ch || !ch[current]) { cap.innerHTML = ''; return; }
+    const vs = plan.voicings;
+    if (vs.length < 2) { cap.innerHTML = `<span><b>${ch[current].name}</b> · ${vs[0].inversionName}</span>`; return; }
+    const n = (current + 1) % vs.length;
+    const here = moveCost(vs[current], vs[n]);
+    const total = vs.slice(1).reduce((s, v, i) => s + moveCost(vs[i], v), 0);
+    cap.innerHTML = `<span><b>${ch[current].name}</b> → ${ch[n].name}</span><span>ruch: ${here} ${unit(here)} · razem ${total}</span>`;
+  }
+
+  function mark() {
+    document.querySelectorAll('.m-chord[data-i]').forEach((b) => {
+      const on = Number(b.dataset.i) === current;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', on);
+    });
+  }
+
+  function setCurrent(i) {
+    current = i; mark(); caption();
+    const on = document.querySelector('.m-chord.on');
+    if (on && on.offsetParent) {                       // długa progresja: przewiń sam pasek
+      const strip = $('#m-strip'), l = on.offsetLeft - strip.offsetLeft;
+      if (l < strip.scrollLeft || l + on.offsetWidth > strip.scrollLeft + strip.clientWidth) strip.scrollLeft = l - 8;
+    }
+  }
+
+  function renderStrip(chords) {
+    const strip = $('#m-strip');
+    const vs = state.plan && state.plan.voicings.length === chords.length ? state.plan.voicings : null;
+    strip.innerHTML = '';
+    chords.forEach((c, i) => {
+      const top = vs ? `<u>góra ${vs[i].noteNames[vs[i].noteNames.length - 1]}</u>` : '';
+      const b = make('button', 'm-chord' + (c.name.length > 4 ? ' long' : ''), `<b>${c.name}</b><i>${c.roman}</i>${top}`);
+      b.dataset.i = i;
+      b.addEventListener('click', () => {
+        selected = selected === i ? null : i;
+        current = i;
+        FretboardView.show(i);
+        renderEdit(chords); mark(); caption();
+        if (selected !== null) $('#m-edit').scrollIntoView({ block: 'nearest' });
+      });
+      strip.appendChild(b);
+    });
+    const add = make('button', 'm-chord add', '+');
+    add.setAttribute('aria-label', 'Dodaj akord');
+    add.addEventListener('click', () => openSheet());
+    strip.appendChild(add);
+  }
+
+  function renderEdit(chords) {
+    const box = $('#m-edit');
+    const i = selected, c = i === null ? null : chords[i];
+    box.hidden = !c;
+    $('#m-hint').hidden = !!c;
+    if (!c) return;
+    box.innerHTML = `<b>Który dźwięk ${c.name} na górze?</b>`;
+    const sop = make('div', 'm-row');
+    const cur = Engine.memberPc(c, state.melody[i]) === null ? '' : state.melody[i];
+    const items = [['', 'dowolny']];
+    for (const t of ['1', '3', '5']) {
+      const pc = Engine.memberPc(c, t);
+      if (pc !== null) items.push([t, c.names[c.pcs.indexOf(pc)]]);
+    }
+    for (const [val, label] of items) {
+      const b = make('button', '', label);
+      b.setAttribute('aria-pressed', val === cur);
+      b.addEventListener('click', () => {
+        const m = melodyFor(tokens()); m[i] = val || null;
+        setProgression(tokens(), m);
+        FretboardView.show(i); setCurrent(i);
+      });
+      sop.appendChild(b);
+    }
+    const act = make('div', 'm-row');
+    const swap = (d) => {
+      const list = tokens(), m = melodyFor(list), j = i + d;
+      [list[i], list[j]] = [list[j], list[i]];
+      [m[i], m[j]] = [m[j], m[i]];
+      selected = j;
+      setProgression(list, m);
+      FretboardView.show(j); setCurrent(j);
+    };
+    const left = make('button', '', '← w lewo'), right = make('button', '', 'w prawo →'), del = make('button', '', '✕ Usuń');
+    left.disabled = i === 0; right.disabled = i === chords.length - 1;
+    left.addEventListener('click', () => swap(-1));
+    right.addEventListener('click', () => swap(1));
+    del.addEventListener('click', () => {
+      const list = tokens(), m = melodyFor(list);
+      offerUndo(list.slice(), m.slice());
+      list.splice(i, 1); m.splice(i, 1);
+      selected = null;
+      setProgression(list, m);
+    });
+    act.append(left, right, del);
+    box.append(sop, act);
+  }
+
+  function offerUndo(list, melody) {
+    undo = { list, melody };
+    $('#m-undo').hidden = false;
+    clearTimeout(undoTimer);
+    undoTimer = setTimeout(() => { $('#m-undo').hidden = true; }, 6000);
+  }
+
+  function append(roman) {
+    const list = tokens(), m = melodyFor(list);
+    list.push(roman); m.push(null);
+    closeSheets();
+    selected = null;
+    setProgression(list, m);
+    FretboardView.show(list.length - 1); setCurrent(list.length - 1);
+  }
+
+  function pick(chord, roman) {
+    const c = forType(chord);
+    const b = make('button', 'm-pick', `<b>${c.name}</b><i>${roman}</i>`);
+    b.addEventListener('click', () => append(roman));
+    return b;
+  }
+
+  function openSheet(toPresets) {
+    const sheet = $('#m-sheet');
+    const parsed = Engine.parseProgression($('#progtext').value, state.key);
+    const chords = parsed.ok ? parsed.chords : [];
+    sheet.innerHTML = '';
+    const head = (text) => {
+      const h = make('h4', '', `<span>${text}</span>`);
+      sheet.appendChild(h);
+      return h;
+    };
+    const first = head(chords.length ? `Co dalej po ${forType(chords[chords.length - 1]).name}?` : 'Na początek');
+    const close = make('button', 'm-btn', '✕ Zamknij');
+    close.style.cssText = 'flex:none;padding:0 14px';
+    close.addEventListener('click', closeSheets);
+    first.appendChild(close);
+
+    const sug = make('div', 'm-grid three');
+    Engine.suggestNext(chords, state.key, { limit: 3, scale: state.scale }).forEach((s) => {
+      const col = make('div', 'm-sug');
+      const listen = make('button', 'm-listen', '▶');
+      listen.setAttribute('aria-label', `Posłuchaj przejścia do ${forType(s.chord).name}`);
+      listen.addEventListener('click', () => { transportIdle(); previewSuggestion(s, listen); });
+      col.append(pick(s.chord, s.roman), listen);
+      sug.appendChild(col);
+    });
+    sheet.appendChild(sug);
+
+    head('Stopnie tonacji');
+    const dia = make('div', 'm-grid');
+    const diatonic = Engine.diatonicTriads(state.key, state.scale);
+    diatonic.forEach((c) => dia.appendChild(pick(c, c.roman)));
+    sheet.appendChild(dia);
+
+    head('Spoza tonacji');
+    const out = make('div', 'm-grid');
+    const inKey = new Set(diatonic.map((c) => c.rootPc + c.quality));
+    ['bVII', 'bVI', 'bIII', 'iv', 'II', 'III', 'bII', 'v', 'VI', 'i', 'I', 'IV', 'V'].map((r) => [r, Engine.parseDegree(r, state.key)])
+      .filter(([, c]) => c && !inKey.has(c.rootPc + c.quality)).slice(0, 8)
+      .forEach(([r, c]) => out.appendChild(pick(c, r)));
+    sheet.appendChild(out);
+
+    const ready = head('Gotowe progresje (zastępują obecną)');
+    Engine.PRESETS.forEach((p) => {
+      const b = make('button', 'm-line', `<span>${p.name}</span><code>${p.text}</code>`);
+      b.addEventListener('click', () => {
+        closeSheets(); selected = null; current = 0;
+        setProgression(p.text.split('-'), []);
+      });
+      sheet.appendChild(b);
+    });
+
+    head('Wpisz ręcznie');
+    const row = make('div', 'm-manual');
+    const inp = make('input'), ok = make('button', 'm-btn', 'OK');
+    inp.type = 'text'; inp.value = $('#progtext').value; inp.spellcheck = false;
+    inp.autocapitalize = 'off'; inp.setAttribute('autocorrect', 'off');
+    inp.setAttribute('aria-label', 'Progresja w cyfrach rzymskich');
+    const apply = () => {
+      const r = Engine.parseProgression(inp.value, state.key);
+      if (!r.ok) { toast(r.error); return; }
+      closeSheets(); selected = null; current = 0;
+      setProgression(inp.value.split(/[\s,|–—-]+/).filter(Boolean), []);
+    };
+    ok.addEventListener('click', apply);
+    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') apply(); });
+    row.append(inp, ok);
+    sheet.appendChild(row);
+
+    closeSheets();
+    sheet.hidden = false; $('#m-veil').hidden = false;
+    sheet.scrollTop = toPresets ? ready.offsetTop - 8 : 0;
+  }
+
+  function closeSheets() {
+    $('#m-sheet').hidden = true; $('#m-veil').hidden = true;
+    document.body.classList.remove('m-gear');
+  }
+
+  function sync() {
+    const chords = chordsNow();
+    if (selected !== null && selected >= chords.length) selected = null;
+    if (current >= chords.length) current = 0;
+    renderStrip(chords); renderEdit(chords); mark(); caption();
+  }
+
+  function playState() {
+    const playing = !$('#stop').disabled;
+    $('#m-play').innerHTML = playing ? '■<span> Stop</span>' : '▶<span> Odtwórz</span>';
+    $('#m-play').setAttribute('aria-label', playing ? 'Stop' : 'Odtwórz');
+    $('#m-loop').disabled = playing;
+    wake();
+  }
+
+  function pane(id) {
+    closeSheets();
+    $('#m-player').hidden = id !== 'pane-prog';
+    $('#m-undo').hidden = true;
+  }
+
+  function init() {
+    $('#pane-prog').dataset.view = 'neck';
+    document.querySelectorAll('.m-view button').forEach((b) => b.addEventListener('click', () => {
+      $('#pane-prog').dataset.view = b.dataset.view;
+      document.querySelectorAll('.m-view button').forEach((x) => x.setAttribute('aria-pressed', x === b));
+    }));
+    $('#m-ready').addEventListener('click', () => openSheet(true));
+    $('#m-veil').addEventListener('click', closeSheets);
+    $('#m-undo button').addEventListener('click', () => {
+      $('#m-undo').hidden = true;
+      if (undo) setProgression(undo.list, undo.melody);
+    });
+    $('#m-play').addEventListener('click', () => $($('#stop').disabled ? '#play' : '#stop').click());
+    $('#m-loop').addEventListener('click', () => $('#practice').click());
+    const tempo = (d) => {
+      const r = $('#bpm');
+      r.value = Number(r.value) + d;
+      r.dispatchEvent(new Event('input')); r.dispatchEvent(new Event('change'));
+    };
+    $('#m-slower').addEventListener('click', () => tempo(-4));
+    $('#m-faster').addEventListener('click', () => tempo(4));
+    $('#bpm').addEventListener('input', (e) => { $('#m-bpm').textContent = e.target.value; });
+    $('#m-bpm').textContent = $('#bpm').value;
+    $('#m-gear').addEventListener('click', () => {
+      document.body.classList.add('m-gear'); $('#m-veil').hidden = false;
+    });
+    $('#m-stage').addEventListener('click', () => { closeSheets(); $('#stagebtn').click(); });
+    $('#stagebtn').addEventListener('click', wake);
+    $('#stage-exit').addEventListener('click', wake);
+    new MutationObserver(playState).observe($('#stop'), { attributes: true, attributeFilter: ['disabled'] });
+  }
+
+  return { init, sync, pane, current: setCurrent };
+})();
+
+/* — ekran nie gaśnie podczas grania i na scenie — */
+let wakeSentinel = null, wakeBusy = false;
+async function wake() {
+  if (!navigator.wakeLock || wakeBusy) return;
+  wakeBusy = true;
+  const wanted = () => stageOn || !$('#stop').disabled;
+  try {
+    if (wanted() && (!wakeSentinel || wakeSentinel.released)) wakeSentinel = await navigator.wakeLock.request('screen');
+    if (!wanted() && wakeSentinel) { const s = wakeSentinel; wakeSentinel = null; await s.release(); }
+  } catch (_) { /* odmowa systemu (np. oszczędzanie baterii) nie może przeszkodzić w graniu */ }
+  wakeBusy = false;
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') wake(); });
+
+/* — progresja i ustawienia zostają po odświeżeniu strony — */
+const STORE = 'triads-state';
+let saveTimer = 0;
+function save() {
+  try {
+    const tab = document.querySelector('.tab.active');
+    localStorage.setItem(STORE, JSON.stringify({
+      share: Engine.encodeShareState(Object.assign(currentShare(), { stage: false })),
+      pane: tab && tab.dataset.pane,
+    }));
+  } catch (_) { /* tryb prywatny: po prostu nie pamiętamy */ }
+}
+function saveLater() { clearTimeout(saveTimer); saveTimer = setTimeout(save, 200); }
+function stored() {
+  try { return JSON.parse(localStorage.getItem(STORE)) || {}; } catch (_) { return {}; }
 }
 
 /* — telefon: zwijane ustawienia — */
@@ -2726,6 +3298,7 @@ function applyChordType() {
   }
 }
 function init() {
+  const lastPane = location.hash ? null : stored().pane;
   const shared = applySharedState();                   // stan z linka NAD domyślnymi (zwalidowany)
   fillSelect($('#tuning'), Object.entries(Engine.TUNINGS).map(([k, t]) => [k, t.label]), state.tuning);
   fillSelect($('#ctype'), Object.entries(Engine.CHORD_TYPES).map(([k, t]) => [k, t.label]), state.ctype);
@@ -2813,6 +3386,13 @@ function init() {
   $('#fx').addEventListener('change', syncFx);
 
   $('#ctl-toggle').addEventListener('click', toggleControls);
+  Mobile.init();
+  if (lastPane) showPane(lastPane);
+  ['change', 'click'].forEach((t) => document.addEventListener(t, saveLater));
+  window.addEventListener('pagehide', save);
+  window.matchMedia('(max-width: 700px)').addEventListener('change', () => {
+    FretboardExplorer.rebuild(); if (state.plan) generate();
+  });
   $('#controls').addEventListener('change', ctlSummary);   // bąbelkuje po obsłudze zmiany w polu
   ctlSummary();
 
