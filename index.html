@@ -135,6 +135,13 @@ footer { display: flex; flex-wrap: wrap; gap: 8px 24px; justify-content: space-b
   .hero { padding: 32px 0 56px; }
   .actions, .actions .btn { width: 100%; }
   .demo { margin-inline: -8px; border-radius: 22px; }
+  /* progresje w siatce zamiast przewijanego rzędu — nic nie jest ucięte */
+  .pills { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; width: 100%; overflow: visible; padding: 0; }
+  .pills button { padding: 6px 4px; }
+  .switch { display: grid; grid-template-columns: 1fr 1fr; }
+  .meter div { grid-template-columns: auto 1fr auto; }
+  .meter span:first-child { width: 15ch; }
+  .demo-note { font-size: 15px; color: #d6cbb6; }
   .demo-foot { grid-template-columns: 1fr; gap: 14px; }
   .block { padding-top: 72px; }
   .steps li { grid-template-columns: 72px 1fr; gap: 8px 16px; }
@@ -144,6 +151,10 @@ footer { display: flex; flex-wrap: wrap; gap: 8px 24px; justify-content: space-b
   .presets code { grid-column: 1; grid-row: 2; }
   .presets span { grid-column: 2; grid-row: 1 / 3; }
   .end { margin-top: 72px; padding-top: 64px; }
+}
+@media (max-width: 360px) {
+  .demo { padding: 12px; }
+  .pills button { font-size: 12px; padding: 6px 2px; }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
@@ -291,10 +302,12 @@ footer { display: flex; flex-wrap: wrap; gap: 8px 24px; justify-content: space-b
   function drawBoard() {
     const svg = $('board');
     svg.textContent = '';
-    const all = data.plan.concat(data.root);
+    // telefon: kamera tylko na progach aktualnego wariantu, żeby chwyt był duży
+    const small = narrow.matches;
+    const all = small ? data[mode] : data.plan.concat(data.root);
     const frets = [].concat(...all.map((v) => v.frets));
     geo = Engine.fretboardGeometry({ lo: Math.min(...frets), hi: Math.max(...frets),
-      width: narrow.matches ? 440 : 1000, height: narrow.matches ? 230 : 250, padLeft: 44 });
+      width: small ? 360 : 1000, height: small ? 270 : 250, padLeft: small ? 40 : 44 });
     svg.setAttribute('viewBox', `0 0 ${geo.width} ${geo.height}`);
     const top = geo.stringY(1), bot = geo.stringY(6);
     for (const i of geo.inlays) el('circle', { cx: i.x, cy: (top + bot) / 2, r: 6, fill: '#4a4032' }, svg);
@@ -302,21 +315,23 @@ footer { display: flex; flex-wrap: wrap; gap: 8px 24px; justify-content: space-b
       const nut = f === 0;
       el('line', { x1: geo.wireXpx(f), x2: geo.wireXpx(f), y1: top - 12, y2: bot + 12,
         stroke: nut ? '#f3ecdd' : '#6a5d4b', 'stroke-width': nut ? 7 : 2 }, svg);
-      if (f > geo.leftWire) {
-        el('text', { x: geo.dotX(f), y: bot + 30, fill: '#b9ac97', 'font-size': 12,
+      // na szerokim zakresie telefon opisuje tylko progi z kropkami, żeby liczby się nie zlewały
+      const crowded = small && geo.rightWire - geo.leftWire > 8;
+      if (f > geo.leftWire && (!crowded || [3, 5, 7, 9, 12, 15].includes(f))) {
+        el('text', { x: geo.dotX(f), y: bot + 30, fill: small ? '#f3ecdd' : '#b9ac97', 'font-size': small ? 15 : 12,
           'text-anchor': 'middle', 'font-family': 'monospace' }, svg).textContent = f;
       }
     }
     for (let s = 1; s <= 6; s++) {
       el('line', { x1: geo.x0, x2: geo.x1, y1: geo.stringY(s), y2: geo.stringY(s),
         stroke: s <= 3 ? '#e9dfc9' : '#5a4f40', 'stroke-width': 0.8 + s * 0.45 }, svg);
-      el('text', { x: 10, y: geo.stringY(s) + 4, fill: '#b9ac97', 'font-size': 12,
+      el('text', { x: small ? 4 : 10, y: geo.stringY(s) + (small ? 6 : 4), fill: small ? '#f3ecdd' : '#b9ac97', 'font-size': small ? 17 : 12,
         'font-family': 'monospace' }, svg).textContent = Engine.TUNINGS.standard.names[s];
     }
     dots = [0, 1, 2].map(() => {
       const g = el('g', { class: 'dot' }, svg);
-      el('circle', { r: 14, fill: '#ffbe3d', stroke: '#15110c', 'stroke-width': 2 }, g);
-      el('text', { y: 4.5, 'text-anchor': 'middle', 'font-size': 13, 'font-weight': 700,
+      el('circle', { r: small ? 17 : 14, fill: '#ffbe3d', stroke: '#15110c', 'stroke-width': 2 }, g);
+      el('text', { y: small ? 6 : 4.5, 'text-anchor': 'middle', 'font-size': small ? 17 : 13, 'font-weight': 700,
         fill: '#15110c', 'font-family': 'monospace' }, g);
       return g;
     });
@@ -389,6 +404,7 @@ footer { display: flex; flex-wrap: wrap; gap: 8px 24px; justify-content: space-b
   document.querySelectorAll('[data-mode]').forEach((b) => b.addEventListener('click', () => {
     mode = b.dataset.mode; hush();
     document.querySelectorAll('[data-mode]').forEach((x) => x.setAttribute('aria-pressed', x === b));
+    if (narrow.matches) drawBoard();
     meter(); show(idx); auto();
   }));
   $('sound').addEventListener('click', () => {
