@@ -513,7 +513,7 @@ assert(E.buildDyad('C', 'M3').name === 'C(no5)' && E.buildDyad('C', 'm3').names.
 assert(E.buildDyad('Eb', 'p5').names.join(' ') === 'E♭ B♭', 'spelling z bemolami: E♭5 = E♭ B♭');
 assert(E.buildDyad('C', 'maj') === null && E.buildDyad('H', 'p5') === null, 'nieznana jakość / nuta → null');
 assert(E.buildChord('C', 'maj').kind === 'triad', 'buildChord oznacza triadę (kind)');
-assert(Object.keys(E.CHORD_TYPES).join(',') === 'triad,seventh,dyad5,dyad3'
+assert(Object.keys(E.CHORD_TYPES).join(',') === 'triad,seventh,dyad5,dyad3,power8'
   && E.CHORD_TYPES.triad.size === 3 && E.CHORD_TYPES.dyad5.size === 2, 'CHORD_TYPES: triada (3), septymowy (4) i dwie rodziny diad (2)');
 
 section('Diady: z triady (funkcja harmoniczna zostaje)');
@@ -730,6 +730,30 @@ assert(rec.ok && rec.chord.name === 'Cmaj7' && rec.roman === 'Imaj7' && rec.diat
 const rec2 = E.recognizeSeventh([59, 62, 65, 69], { key: 'C' });
 assert(rec2.roman === 'viiø7' && rec2.chord.name === 'Bm7♭5' && E.parseProgression(rec2.roman, 'C').ok, 'rozpoznaje viiø7');
 assert(E.decodeShareState(E.encodeShareState({ ctype: 'seventh', set: '5432', inv: 'inv3' })).state.inv === 'inv3', 'septymy w linku');
+
+section('Power chord z oktawą i płynna pętla');
+const pw = E.parseProgression('I-bVII-IV', 'E').chords.map((c) => E.chordForType(c, 'power8'));
+assert(pw[0].name === 'E5' && pw[0].octave && pw[0].pcs.length === 2, 'typ power8: E5 jako diada z oktawą');
+const e5 = E.voicingsForChord(pw[0], '654', { maxFret: 7 });
+assert(e5.some((v) => v.frets.join('') === '022' && v.noteNames.join(' ') === 'E B E'), 'E5 = 0-2-2 od struny E');
+assert(e5.every((v) => v.midis[2] - v.midis[0] === 12), 'skrajne głosy w oktawie');
+assert(E.voicingsForChord(pw[0], '65', {}).length === 0, 'oktawa wymaga trzech strun');
+assert(E.planProgression(pw, '654', { maxFret: 12 }).ok, 'progresja na power chordach z oktawą');
+const dc = E.voicingsForChord(E.chordForType(E.parseDegree('I', 'C'), 'power8'), '654', { tuning: 'dropC', maxFret: 5 });
+assert(dc.some((v) => v.frets.join('') === '000'), 'Drop C: C5 na pustych strunach');
+const rp = E.recognizePower([40, 47, 52], { key: 'E' });
+assert(rp.ok && rp.chord.name === 'E5' && rp.noteNames.join(' ') === 'E B E', 'Gryf rozpoznaje E-B-E');
+assert(!E.recognizePower([40, 44, 52], { key: 'E' }).ok && !E.recognizePower([40, 47, 59], { key: 'E' }).ok, 'tercja i brak oktawy odrzucone');
+let loopBest = 0, loopAll = 0, better = 0;
+for (const p of ['I-V-vi-IV', 'i-bVII-bVI-V', 'I-IV-V-iii-vi', 'i-bIII-iv-bVI-V']) for (const k of ['C', 'E', 'A', 'G', 'F']) for (const set of ['321', '432', '543', '654']) {
+  const ch = E.parseProgression(p, k).chords;
+  const open = E.planProgression(ch, set, { maxFret: 12 }), loop = E.planProgression(ch, set, { maxFret: 12, loop: true });
+  if (!open.ok) continue;
+  const round = (pl) => pl.totalCost + pl.loopCost;
+  loopAll++; if (round(loop) <= round(open) + 1e-9) loopBest++; if (round(loop) < round(open) - 1e-9) better++;
+}
+assert(loopBest === loopAll && better > 0, `pętla nigdy nie gorsza, lepsza w ${better}/${loopAll}`);
+assert(E.planProgression([E.buildChord('C', 'maj')], '321', { loop: true }).ok, 'pętla z jednym akordem');
 
 /* „Co jeśli?” — zapytanie do modelu i sprawdzanie odpowiedzi */
 section('Co jeśli?');

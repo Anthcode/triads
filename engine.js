@@ -62,6 +62,7 @@
     seventh: { label: 'septymowy (4 dźwięki)',   size: 4, family: null },
     dyad5: { label: 'diada — kwinty (power chords)',  size: 2, family: 'fifth' },
     dyad3: { label: 'diada — tercje',                 size: 2, family: 'third' },
+    power8: { label: 'power chord z oktawą (3 struny)', size: 3, family: 'fifth', octave: true },
   };
 
   const mod12 = (n) => ((n % 12) + 12) % 12;
@@ -234,12 +235,20 @@
     return d;
   }
 
+  // diada grana na trzech strunach: dźwięk z basu powtórzony oktawę wyżej
+  // (C5 → C‑G‑C). Składniki akordu się nie zmieniają, zmienia się tylko chwyt.
+  function withOctave(dyad) {
+    return dyad && Object.assign({}, dyad, { octave: true });
+  }
+
   // akord w postaci wybranego typu (CHORD_TYPES): triada bez zmian, diada z triady
   function chordForType(chord, type = 'triad', tonicName, scaleKey) {
     const t = CHORD_TYPES[type];
     if (!t) return chord;
     if (t.size === 4) return seventhFor(chord, tonicName, scaleKey);
-    return t.family ? triadToDyad(toTriad(chord), t.family) : toTriad(chord);
+    if (!t.family) return toTriad(chord);
+    const dyad = triadToDyad(toTriad(chord), t.family);
+    return t.octave ? withOctave(dyad) : dyad;
   }
 
   /* — diatonika: triada na stopniu d = co druga nuta skali; jakość z realnych interwałów — */
@@ -513,6 +522,7 @@
   // drugi głos od góry ciasnego akordu schodzi o oktawę; klucz = dźwięk w basie
   const SEVENTH_INVERSIONS = { root: [0, 2, 3, 1], inv1: [1, 3, 0, 2], inv2: [2, 0, 1, 3], inv3: [3, 1, 2, 0] };
   const INVERSION_NAME = { root: 'pozycja zasadnicza', inv1: 'I przewrót', inv2: 'II przewrót', inv3: 'III przewrót' };
+  const OCTAVE_INVERSIONS = { root: [0, 1, 0], inv1: [1, 0, 1] };
   function inversionsFor(size) { return size === 2 ? DYAD_INVERSIONS : size === 4 ? SEVENTH_INVERSIONS : INVERSIONS; }
 
   // Generator N-głosowy (N = liczba składników akordu: 3 dla triady, 2 dla diady).
@@ -523,10 +533,10 @@
     const set = STRING_SETS[setKey];
     const tun = TUNINGS[tuning];
     if (!set || !chord || !Array.isArray(chord.pcs) || !tun) return [];
-    const n = chord.pcs.length;
+    const n = chord.octave ? 3 : chord.pcs.length;   // liczba głosów
     if (set.length !== n) return [];
     const open = tun.open;
-    const table = inversionsFor(n);
+    const table = chord.octave ? OCTAVE_INVERSIONS : inversionsFor(n);
     const invs = inversionFilter === 'all' ? Object.keys(table)
       : (table[inversionFilter] ? [inversionFilter] : []);
     const out = [];
@@ -540,7 +550,8 @@
         if (i < n) { for (const f of perString[i]) { frets[i] = f; walk(i + 1); } return; }
         const midis = frets.map((f, k) => open[set[k]] + f);
         for (let k = 1; k < n; k++) if (!(midis[k - 1] < midis[k])) return;   // głosy rosnące
-        if (n < 4 && midis[n - 1] - midis[0] >= 12) return;                   // pozycja zamknięta
+        if (chord.octave) { if (midis[2] - midis[0] !== 12) return; }          // skrajne głosy w oktawie
+        else if (n < 4 && midis[n - 1] - midis[0] >= 12) return;              // pozycja zamknięta
         if (n === 4) {                                  // drop 2: sąsiednie głosy bliżej niż oktawa
           for (let k = 1; k < n; k++) if (midis[k] - midis[k - 1] >= 12) return;
           const held = frets.filter((x) => x > 0);      // i chwyt w zasięgu dłoni
@@ -616,28 +627,48 @@
     const stepCost = (a, b) => transitionCost(a, b)
       + (withMelody ? 0.5 * Math.max(0, Math.abs(top(a) - top(b)) - 4) : 0);
     const nodeCost = (v) => EPS * (v.position + (v.stringSet === setKey ? 0 : 1));
-    let cost = layers[0].map(nodeCost);
-    let back = [layers[0].map(() => -1)];
-    for (let i = 1; i < layers.length; i++) {
-      const next = []; const bk = [];
-      for (let j = 0; j < layers[i].length; j++) {
-        let best = Infinity, arg = -1;
-        for (let k = 0; k < layers[i - 1].length; k++) {
-          const c = cost[k] + stepCost(layers[i - 1][k], layers[i][j]);
-          if (c < best) { best = c; arg = k; }
+    // Viterbi od pierwszej warstwy `first`; `close` = koszt domknięcia pętli
+    const solve = (first, close) => {
+      let cost = first.map(nodeCost);
+      const back = [first.map(() => -1)];
+      const at = (i) => (i ? layers[i] : first);
+      for (let i = 1; i < layers.length; i++) {
+        const next = []; const bk = [];
+        for (let j = 0; j < layers[i].length; j++) {
+          let best = Infinity, arg = -1;
+          for (let k = 0; k < at(i - 1).length; k++) {
+            const c = cost[k] + stepCost(at(i - 1)[k], layers[i][j]);
+            if (c < best) { best = c; arg = k; }
+          }
+          next.push(best + nodeCost(layers[i][j]));
+          bk.push(arg);
         }
-        next.push(best + nodeCost(layers[i][j]));
-        bk.push(arg);
+        cost = next; back.push(bk);
       }
-      cost = next; back.push(bk);
-    }
-    let j = 0;
-    for (let k = 1; k < cost.length; k++) if (cost[k] < cost[j]) j = k;
-    const pick = [];
-    for (let i = layers.length - 1; i >= 0; i--) { pick.unshift(layers[i][j]); j = back[i][j]; }
+      const end = at(layers.length - 1);
+      const closed = cost.map((c, k) => c + close(end[k]));
+      let j = 0;
+      for (let k = 1; k < closed.length; k++) if (closed[k] < closed[j]) j = k;
+      const path = [];
+      const total = closed[j];
+      for (let i = layers.length - 1; i >= 0; i--) { path.unshift(at(i)[j]); j = back[i][j]; }
+      return { total, path };
+    };
+    // opts.loop: progresja wraca na początek, więc liczy się też ten ruch —
+    // sprawdzamy każdy chwyt startowy osobno
+    let pick;
+    if (opts.loop && layers.length > 1) {
+      let best = null;
+      for (const s of layers[0]) {
+        const r = solve([s], (v) => stepCost(v, s));
+        if (!best || r.total < best.total) best = r;
+      }
+      pick = best.path;
+    } else pick = solve(layers[0], () => 0).path;
     let total = 0;
     for (let i = 1; i < pick.length; i++) total += transitionCost(pick[i - 1], pick[i]);
-    return { ok: true, voicings: pick, totalCost: total };
+    const loopCost = pick.length > 1 ? transitionCost(pick[pick.length - 1], pick[0]) : 0;
+    return { ok: true, voicings: pick, totalCost: total, loopCost };
   }
 
   /* === audio-schedule.js — czyste funkcje harmonogramu (testowalne bez AudioContext) === */
@@ -1055,6 +1086,17 @@
     };
   }
 
+  // power chord z oktawą: trzy dźwięki, dwie klasy wysokości, skrajne w oktawie
+  function recognizePower(midis, opts = {}) {
+    const no = { ok: false, reason: 'To nie jest power chord z oktawą (np. C‑G‑C albo G‑C‑G).' };
+    if (!Array.isArray(midis) || midis.length !== 3) return no;
+    const [a, b, c] = midis.slice().sort((x, y) => x - y);
+    if (c - a !== 12) return no;
+    const res = recognizeDyad([a, b], opts);
+    if (!res.ok || DYAD_QUALITIES[res.quality].step !== 4) return no;
+    return Object.assign({}, res, { noteNames: res.noteNames.concat(res.noteNames[0]), midis: [a, b, c] });
+  }
+
   /* === share-state.js — stan aplikacji ⇄ fragment URL (czyste funkcje) === */
   // Format jak query string, ale we fragmencie: `#k=C&s=major&p=I-V-vi-IV…`.
   // Wartości są percent-encodowane — alterowane stopnie z `#` (np. `#iv°`)
@@ -1141,7 +1183,7 @@
   return {
     LETTERS, NAT_PC, SCALE_STEPS, SCALE_LABEL, scaleLabel,
     QUALITY_INTERVALS, QUALITY_SUFFIX, OPEN_MIDI, STRING_SETS, STRING_NAMES, TUNINGS,
-    INVERSIONS, DYAD_INVERSIONS, INVERSION_NAME, PRESETS, SEVENTH_QUALITIES, buildSeventh, toTriad, seventhFor, recognizeSeventh, keysFor, keyForScale, pluckTuning,
+    INVERSIONS, DYAD_INVERSIONS, INVERSION_NAME, PRESETS, withOctave, OCTAVE_INVERSIONS, SEVENTH_QUALITIES, buildSeventh, toTriad, seventhFor, recognizeSeventh, recognizePower, keysFor, keyForScale, pluckTuning,
     DYAD_QUALITIES, CHORD_TYPES, stringSetsFor, inversionsFor,
     mod12, spellPc, parseNote, spellScale, qualityFrom, buildChord,
     buildDyad, dyadQualityFrom, triadToDyad, chordForType,
