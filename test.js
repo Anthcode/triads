@@ -755,6 +755,22 @@ for (const p of ['I-V-vi-IV', 'i-bVII-bVI-V', 'I-IV-V-iii-vi', 'i-bIII-iv-bVI-V'
 assert(loopBest === loopAll && better > 0, `pętla nigdy nie gorsza, lepsza w ${better}/${loopAll}`);
 assert(E.planProgression([E.buildChord('C', 'maj')], '321', { loop: true }).ok, 'pętla z jednym akordem');
 
+section('Skale modalne i pisownia akordów zmniejszonych');
+const dia = (k, s) => E.diatonicTriads(k, s).map((c) => c.roman).join(' ');
+assert(dia('D', 'dorian') === 'i ii bIII IV v vi° bVII', 'dorycka: ' + dia('D', 'dorian'));
+assert(dia('E', 'phrygian') === 'i bII bIII iv v° bVI bvii', 'frygijska: ' + dia('E', 'phrygian'));
+assert(dia('G', 'mixolydian') === 'I ii iii° IV v vi bVII', 'miksolidyjska: ' + dia('G', 'mixolydian'));
+assert(E.keysFor('mixolydian').includes('Db') && E.keysFor('dorian').includes('C#'), 'listy tonacji dla skal modalnych');
+assert(E.suggestNext(E.parseProgression('bVII', 'G').chords, 'G', { scale: 'mixolydian' }).slice(0, 2).map((s) => s.roman).join() === 'IV,I', 'miksolidyjska ma tryb durowy');
+assert(E.suggestNext(E.parseProgression('i', 'D').chords, 'D', { scale: 'dorian', limit: 20 }).some((s) => s.roman === 'IV' && s.reasons.some((r) => r.includes('dorycka'))), 'dorycka podpowiada durowe IV');
+assert(E.suggestNext(E.parseProgression('i-IV', 'D').chords, 'D', { scale: 'dorian' })[0].roman === 'i', 'dorycki vamp i-IV wraca na i');
+const rcg = (m, key, scale) => E.recognizeTriad(m, { key, scale });
+assert(rcg([61, 64, 67], 'C').chord.name === 'C♯°' && rcg([61, 64, 67], 'C').roman === '#i°', 'C♯° w C-dur');
+assert(rcg([66, 69, 72], 'C').roman === '#iv°', '#iv° w C-dur');
+assert(rcg([61, 65, 68], 'C').roman === 'bII', 'akordy durowe spoza skali zostają z bemolem');
+assert(E.recognizeSeventh([61, 64, 67, 70], { key: 'C' }).chord.name === 'C♯°7', 'C♯°7 w C-dur');
+assert(E.recognizeDyad([61, 67], { key: 'C' }).chord.name === 'C♯°5', 'diada zmniejszona też z krzyżykiem');
+
 /* „Co jeśli?” — zapytanie do modelu i sprawdzanie odpowiedzi */
 section('Co jeśli?');
 const W = require('./whatif.js');
