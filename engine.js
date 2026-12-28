@@ -84,6 +84,18 @@
     return { pc: mod12(NAT_PC[letter] + alt), letter, alt };
   }
 
+  // tonacje do wyboru: w moll cis i gis (4 i 5 krzyżyków) zamiast des i as
+  const MAJOR_KEYS = ['C', 'G', 'D', 'A', 'E', 'B', 'F#', 'Db', 'Ab', 'Eb', 'Bb', 'F'];
+  const MINOR_KEYS = ['C', 'G', 'D', 'A', 'E', 'B', 'F#', 'C#', 'G#', 'Eb', 'Bb', 'F'];
+  const keysFor = (scaleKey) => (scaleKey === 'major' ? MAJOR_KEYS : MINOR_KEYS).slice();
+
+  // ta sama tonika w pisowni właściwej dla skali (Db-moll → C#-moll); null = nieznana
+  function keyForScale(key, scaleKey) {
+    const t = parseNote(String(key));
+    if (!t) return null;
+    return keysFor(scaleKey).find((k) => parseNote(k).pc === t.pc) || null;
+  }
+
   // litery + nazwy nut skali (kolejne litery od toniki, znak dobrany do pc)
   function spellScale(tonicName, scaleKey) {
     const t = parseNote(tonicName);
@@ -292,12 +304,12 @@
     'i-bVI-bVII-V', 'i-bVII-bVI-bVII', 'i-bII', 'i-bvii-bVI-bII',
   ];
 
-  // tryb dur/moll wnioskowany z pierwszego akordu progresji (i → moll)
-  function inferMode(chords) {
-    if (chords.length && chords[0].degree === 1) {
-      return chords[0].quality === 'min' ? 'minor' : 'major';
-    }
-    return 'major';
+  // tryb dur/moll z pierwszego akordu tonicznego progresji (i → moll, I → dur);
+  // bez toniki (np. bVI-bVII) decyduje wybrana skala
+  function inferMode(chords, tonicPc, scale) {
+    const tonic = chords.find((c) => c.rootPc === tonicPc && (c.quality === 'min' || c.quality === 'maj'));
+    if (tonic) return tonic.quality === 'min' ? 'minor' : 'major';
+    return scale && SCALE_STEPS[scale] ? scaleMode(scale) : 'major';
   }
   const scaleMode = (sc) => (sc === 'major' ? 'major' : 'minor');
 
@@ -335,8 +347,7 @@
     if (!t || !Array.isArray(chords)) return [];
     let m;
     if (mode === 'minor' || mode === 'major') m = mode;
-    else if (chords.length) m = inferMode(chords);
-    else m = scale && SCALE_STEPS[scale] ? scaleMode(scale) : 'major';
+    else m = inferMode(chords, t.pc, scale);
     const sc = scale && SCALE_STEPS[scale] && scaleMode(scale) === m ? scale : null;
     const dia = sc ? new Set(diatonicTriads(tonicName, sc).map((c) => c.roman)) : null;
     const table = NEXT_WEIGHTS[m];
@@ -548,6 +559,13 @@
 
   /* === audio-schedule.js — czyste funkcje harmonogramu (testowalne bez AudioContext) === */
   function midiToFreq(midi) { return 440 * Math.pow(2, (midi - 69) / 12); }
+
+  // Karplus-Strong z uśrednianiem sąsiednich próbek ma okres N − 0,5 próbki, a N
+  // jest całkowite, więc samo z siebie fałszuje. `rate` (playbackRate) to koryguje.
+  function pluckTuning(freq, sampleRate) {
+    const period = Math.max(2, Math.round(sampleRate / freq));
+    return { period, rate: (freq * (period - 0.5)) / sampleRate };
+  }
 
   // strum: głosy bas→sopran z małym opóźnieniem
   function strumEvents(voicing, opts = {}) {
@@ -997,7 +1015,7 @@
   return {
     LETTERS, NAT_PC, SCALE_STEPS, SCALE_LABEL, scaleLabel,
     QUALITY_INTERVALS, QUALITY_SUFFIX, OPEN_MIDI, STRING_SETS, STRING_NAMES, TUNINGS,
-    INVERSIONS, DYAD_INVERSIONS, INVERSION_NAME, PRESETS,
+    INVERSIONS, DYAD_INVERSIONS, INVERSION_NAME, PRESETS, keysFor, keyForScale, pluckTuning,
     DYAD_QUALITIES, CHORD_TYPES, stringSetsFor, inversionsFor,
     mod12, spellPc, parseNote, spellScale, qualityFrom, buildChord,
     buildDyad, dyadQualityFrom, triadToDyad, chordForType,

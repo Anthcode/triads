@@ -834,6 +834,18 @@ button, .chip, label.opt { touch-action: manipulation; -webkit-tap-highlight-col
     return { pc: mod12(NAT_PC[letter] + alt), letter, alt };
   }
 
+  // tonacje do wyboru: w moll cis i gis (4 i 5 krzyżyków) zamiast des i as
+  const MAJOR_KEYS = ['C', 'G', 'D', 'A', 'E', 'B', 'F#', 'Db', 'Ab', 'Eb', 'Bb', 'F'];
+  const MINOR_KEYS = ['C', 'G', 'D', 'A', 'E', 'B', 'F#', 'C#', 'G#', 'Eb', 'Bb', 'F'];
+  const keysFor = (scaleKey) => (scaleKey === 'major' ? MAJOR_KEYS : MINOR_KEYS).slice();
+
+  // ta sama tonika w pisowni właściwej dla skali (Db-moll → C#-moll); null = nieznana
+  function keyForScale(key, scaleKey) {
+    const t = parseNote(String(key));
+    if (!t) return null;
+    return keysFor(scaleKey).find((k) => parseNote(k).pc === t.pc) || null;
+  }
+
   // litery + nazwy nut skali (kolejne litery od toniki, znak dobrany do pc)
   function spellScale(tonicName, scaleKey) {
     const t = parseNote(tonicName);
@@ -1042,12 +1054,12 @@ button, .chip, label.opt { touch-action: manipulation; -webkit-tap-highlight-col
     'i-bVI-bVII-V', 'i-bVII-bVI-bVII', 'i-bII', 'i-bvii-bVI-bII',
   ];
 
-  // tryb dur/moll wnioskowany z pierwszego akordu progresji (i → moll)
-  function inferMode(chords) {
-    if (chords.length && chords[0].degree === 1) {
-      return chords[0].quality === 'min' ? 'minor' : 'major';
-    }
-    return 'major';
+  // tryb dur/moll z pierwszego akordu tonicznego progresji (i → moll, I → dur);
+  // bez toniki (np. bVI-bVII) decyduje wybrana skala
+  function inferMode(chords, tonicPc, scale) {
+    const tonic = chords.find((c) => c.rootPc === tonicPc && (c.quality === 'min' || c.quality === 'maj'));
+    if (tonic) return tonic.quality === 'min' ? 'minor' : 'major';
+    return scale && SCALE_STEPS[scale] ? scaleMode(scale) : 'major';
   }
   const scaleMode = (sc) => (sc === 'major' ? 'major' : 'minor');
 
@@ -1085,8 +1097,7 @@ button, .chip, label.opt { touch-action: manipulation; -webkit-tap-highlight-col
     if (!t || !Array.isArray(chords)) return [];
     let m;
     if (mode === 'minor' || mode === 'major') m = mode;
-    else if (chords.length) m = inferMode(chords);
-    else m = scale && SCALE_STEPS[scale] ? scaleMode(scale) : 'major';
+    else m = inferMode(chords, t.pc, scale);
     const sc = scale && SCALE_STEPS[scale] && scaleMode(scale) === m ? scale : null;
     const dia = sc ? new Set(diatonicTriads(tonicName, sc).map((c) => c.roman)) : null;
     const table = NEXT_WEIGHTS[m];
@@ -1298,6 +1309,13 @@ button, .chip, label.opt { touch-action: manipulation; -webkit-tap-highlight-col
 
   /* === audio-schedule.js — czyste funkcje harmonogramu (testowalne bez AudioContext) === */
   function midiToFreq(midi) { return 440 * Math.pow(2, (midi - 69) / 12); }
+
+  // Karplus-Strong z uśrednianiem sąsiednich próbek ma okres N − 0,5 próbki, a N
+  // jest całkowite, więc samo z siebie fałszuje. `rate` (playbackRate) to koryguje.
+  function pluckTuning(freq, sampleRate) {
+    const period = Math.max(2, Math.round(sampleRate / freq));
+    return { period, rate: (freq * (period - 0.5)) / sampleRate };
+  }
 
   // strum: głosy bas→sopran z małym opóźnieniem
   function strumEvents(voicing, opts = {}) {
@@ -1747,7 +1765,7 @@ button, .chip, label.opt { touch-action: manipulation; -webkit-tap-highlight-col
   return {
     LETTERS, NAT_PC, SCALE_STEPS, SCALE_LABEL, scaleLabel,
     QUALITY_INTERVALS, QUALITY_SUFFIX, OPEN_MIDI, STRING_SETS, STRING_NAMES, TUNINGS,
-    INVERSIONS, DYAD_INVERSIONS, INVERSION_NAME, PRESETS,
+    INVERSIONS, DYAD_INVERSIONS, INVERSION_NAME, PRESETS, keysFor, keyForScale, pluckTuning,
     DYAD_QUALITIES, CHORD_TYPES, stringSetsFor, inversionsFor,
     mod12, spellPc, parseNote, spellScale, qualityFrom, buildChord,
     buildDyad, dyadQualityFrom, triadToDyad, chordForType,
@@ -1818,7 +1836,7 @@ const Audio = (() => {
     const key = Math.round(freq * 10);
     if (cache.has(key)) return cache.get(key);
     const sr = ctx.sampleRate;
-    const N = Math.max(2, Math.round(sr / freq));
+    const N = Engine.pluckTuning(freq, sr).period;
     const len = Math.floor(sr * dur);
     const buf = ctx.createBuffer(1, len, sr);
     const out = buf.getChannelData(0);
@@ -1845,6 +1863,7 @@ const Audio = (() => {
   function note(freq, when, dur, gain = 0.5, pan = 0) {
     const src = ctx.createBufferSource();
     src.buffer = pluckBuffer(freq, Math.max(dur, 1.2));
+    src.playbackRate.value = Engine.pluckTuning(freq, ctx.sampleRate).rate;   // strojenie
     const g = ctx.createGain();
     g.gain.setValueAtTime(gain, when);
     g.gain.setTargetAtTime(0, when + dur, 0.06);
@@ -2978,8 +2997,8 @@ function applySharedState() {
   // link ma pierwszeństwo; bez linka wracamy do ostatniej sesji
   const dec = Engine.decodeShareState(location.hash || stored().share || '').state;
   if (dec.tuning) state.tuning = dec.tuning;
-  if (dec.key && KEYS.indexOf(dec.key) >= 0) state.key = dec.key;   // tylko tonacje z selecta
   if (dec.scale) state.scale = dec.scale;
+  if (dec.key) state.key = Engine.keyForScale(dec.key, state.scale) || state.key;   // tylko tonacje z selecta
   if (dec.ctype) { state.ctype = dec.ctype; state.dqual = defaultDyadQuality(); }
   if (dec.set) state.set = dec.set;
   if (dec.inv) state.inv = dec.inv;
@@ -3524,12 +3543,17 @@ function applyChordType() {
     fillSelect($('#cqual'), TRIAD_QUAL, state.cqual);
   }
 }
+// lista tonacji zależy od skali (dur / moll)
+function fillKeys() {
+  state.key = Engine.keyForScale(state.key, state.scale);
+  fillSelect($('#key'), Engine.keysFor(state.scale).map((k) => [k, k]), state.key);
+}
 function init() {
   const lastPane = location.hash ? null : stored().pane;
   const shared = applySharedState();                   // stan z linka NAD domyślnymi (zwalidowany)
   fillSelect($('#tuning'), Object.entries(Engine.TUNINGS).map(([k, t]) => [k, t.label]), state.tuning);
   fillSelect($('#ctype'), Object.entries(Engine.CHORD_TYPES).map(([k, t]) => [k, t.label]), state.ctype);
-  fillSelect($('#key'), KEYS.map((k) => [k, k]), state.key);
+  fillKeys();
   fillSelect($('#scale'), Object.keys(Engine.SCALE_STEPS).map((k) => [k, Engine.scaleLabel(k)]), state.scale);
   fillSelect($('#croot'), KEYS.map((k) => [k, k]), state.croot);
   fillSelect($('#pattern'), Object.entries(Engine.PATTERNS).map(([k, p]) => [k, p.label]), state.pattern);
@@ -3563,7 +3587,13 @@ function init() {
     applyChordType();
     rerender();
   });
-  $('#scale').addEventListener('change', (e) => { state.scale = e.target.value; renderDiatonics(); FretboardExplorer.rebuild(); updateSuggestions(); });
+  $('#scale').addEventListener('change', (e) => {
+    state.scale = e.target.value;
+    const prev = state.key;
+    fillKeys();                                        // Db-dur → C#-moll i z powrotem
+    if (state.key !== prev) { rerender(); return; }    // nowa pisownia dźwięków
+    renderDiatonics(); FretboardExplorer.rebuild(); updateSuggestions();
+  });
   $('#set').addEventListener('change', (e) => { state.set = e.target.value; state.setBySize[chordSize()] = state.set; rerender(); });
   $('#inv').addEventListener('change', (e) => { state.inv = e.target.value; rerender(); });
   $('#fmin').addEventListener('change', (e) => { state.fmin = Math.max(0, Number(e.target.value) || 0); rerender(); });
