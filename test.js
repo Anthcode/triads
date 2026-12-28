@@ -513,8 +513,8 @@ assert(E.buildDyad('C', 'M3').name === 'C(no5)' && E.buildDyad('C', 'm3').names.
 assert(E.buildDyad('Eb', 'p5').names.join(' ') === 'E♭ B♭', 'spelling z bemolami: E♭5 = E♭ B♭');
 assert(E.buildDyad('C', 'maj') === null && E.buildDyad('H', 'p5') === null, 'nieznana jakość / nuta → null');
 assert(E.buildChord('C', 'maj').kind === 'triad', 'buildChord oznacza triadę (kind)');
-assert(Object.keys(E.CHORD_TYPES).join(',') === 'triad,dyad5,dyad3'
-  && E.CHORD_TYPES.triad.size === 3 && E.CHORD_TYPES.dyad5.size === 2, 'CHORD_TYPES: triada (3) i dwie rodziny diad (2)');
+assert(Object.keys(E.CHORD_TYPES).join(',') === 'triad,seventh,dyad5,dyad3'
+  && E.CHORD_TYPES.triad.size === 3 && E.CHORD_TYPES.dyad5.size === 2, 'CHORD_TYPES: triada (3), septymowy (4) i dwie rodziny diad (2)');
 
 section('Diady: z triady (funkcja harmoniczna zostaje)');
 const Am = E.parseDegree('vi', 'C');
@@ -544,8 +544,8 @@ assert(E.canonicalRoman(E.triadToDyad(E.parseDegree('bVII', 'A'), 'fifth'), 9) =
 
 section('Diady: zestawy strun i voicingi');
 assert(E.stringSetsFor(2).length === 9 && E.stringSetsFor(2).every((k) => E.STRING_SETS[k].length === 2)
-  && E.stringSetsFor(3).join(',') === '321,432,543,654' && E.stringSetsFor(4).length === 0,
-  'stringSetsFor: 9 par strun dla diad, 4 trójki dla triad, pusto dla innych');
+  && E.stringSetsFor(3).join(',') === '321,432,543,654' && E.stringSetsFor(4).join(',') === '4321,5432,6543' && E.stringSetsFor(5).length === 0,
+  'stringSetsFor: 9 par strun dla diad, 4 trójki dla triad, 3 czwórki dla septym, pusto dla innych');
 assert(E.stringSetsFor(2).slice(0, 5).join(',') === '21,32,43,54,65', 'pary sąsiednie przed parami z przeskokiem');
 const C5 = E.chordForType(C, 'dyad5');
 const vC5 = E.voicingsForChord(C5, '65', { minFret: 0, maxFret: 12 });
@@ -697,6 +697,39 @@ for (const sr of [44100, 48000]) for (let m = 36; m <= 86; m++) {
   worst = Math.max(worst, Math.abs(1200 * Math.log2((sr / (t.period - 0.5)) * t.rate / f)));
 }
 assert(worst < 0.01, 'strojenie syntezatora: okres z korektą trafia w wysokość');
+
+section('Septymy');
+const names = (p, key, scale) => E.parseProgression(p, key).chords.map((c) => E.chordForType(c, 'seventh', key, scale).name).join(' ');
+assert(E.parseProgression('ii7-V7-Imaj7', 'C').chords.map((c) => c.name).join(' ') === 'Dm7 G7 Cmaj7', 'ii7-V7-Imaj7 w C');
+assert(E.parseProgression('viiø7 vii°7 imaj7 bIII+maj7', 'A').chords.map((c) => c.name).join(' ') === 'G♯m7♭5 G♯°7 Am(maj7) Cmaj7♯5', 'półzmniejszony, zmniejszony, moll z maj7, zwiększony');
+assert(E.parseProgression('vii°7', 'C').chords[0].names.join(' ') === 'B D F A♭', 'septyma zmniejszona pisana jako A♭');
+assert(!E.parseProgression('vii°maj7', 'C').ok, 'nieobsługiwana septyma odrzucana');
+assert(names('I ii iii IV V vi vii°', 'C', 'major') === 'Cmaj7 Dm7 Em7 Fmaj7 G7 Am7 Bm7♭5', 'septymy diatoniczne C-dur');
+assert(names('i iv V bVI bVII', 'A', 'minor') === 'Am7 Dm7 E7 Fmaj7 G7', 'moll: V7 z durowej/harmonicznej');
+assert(names('iv bVI bVII', 'C', 'major') === 'Fm7 A♭maj7 B♭7', 'zapożyczenia biorą septymę z moll');
+assert(E.chordForType(E.parseProgression('V7', 'C').chords[0], 'triad').name === 'G', 'typ triada obcina septymę');
+assert(E.chordForType(E.parseProgression('V7', 'C').chords[0], 'dyad5').name === 'G5', 'power chord z akordu septymowego');
+assert(JSON.stringify(E.suggestNext(E.parseProgression('ii7-V7', 'C').chords, 'C')) === JSON.stringify(E.suggestNext(E.parseProgression('ii-V', 'C').chords, 'C')), 'septymy nie zmieniają podpowiedzi');
+let drop2 = 0;
+for (const q of Object.keys(E.SEVENTH_QUALITIES)) for (const key of E.keysFor('major')) for (const set of E.stringSetsFor(4)) {
+  const ch = E.buildSeventh(key, q);
+  const vs = E.voicingsForChord(ch, set, { maxFret: 15 });
+  if (['root', 'inv1', 'inv2', 'inv3'].every((inv) => vs.some((v) => v.inversion === inv))
+    && vs.every((v) => new Set(v.midis.map((x) => x % 12)).size === 4 && v.midis[3] - v.midis[0] < 24)) drop2++;
+}
+assert(drop2 === 8 * 12 * 3, 'drop 2: każdy akord ma cztery przewroty na każdym zestawie, jest ' + drop2);
+const c7 = E.voicingsForChord(E.buildSeventh('C', 'maj7'), '5432', { maxFret: 8 }).find((v) => v.inversion === 'root');
+assert(c7 && c7.frets.join('') === '3545' && c7.noteNames.join(' ') === 'C G B E', 'Cmaj7 drop 2 od struny A: x-3-5-4-5-x');
+const jazz = E.planProgression(E.parseProgression('ii7-V7-Imaj7', 'C').chords, '4321', { maxFret: 12 });
+assert(jazz.ok && jazz.totalCost <= 8, 'ii7-V7-Imaj7: płynne prowadzenie głosów, koszt ' + jazz.totalCost);
+assert(E.planProgression(E.parseProgression('ii7-V7', 'C').chords, '5432', { maxFret: 12, melody: ['7', '7'] }).voicings
+  .every((v, i) => v.midis[3] % 12 === [0, 5][i]), 'septyma w melodii');
+assert(new Set(E.patternEvents(c7, { pattern: 'ballad' }).map((e) => e.voice)).size === 4, 'arpeggio gra cztery głosy');
+const rec = E.recognizeSeventh(c7.midis, { key: 'C' });
+assert(rec.ok && rec.chord.name === 'Cmaj7' && rec.roman === 'Imaj7' && rec.diatonic, 'rozpoznaje Cmaj7');
+const rec2 = E.recognizeSeventh([59, 62, 65, 69], { key: 'C' });
+assert(rec2.roman === 'viiø7' && rec2.chord.name === 'Bm7♭5' && E.parseProgression(rec2.roman, 'C').ok, 'rozpoznaje viiø7');
+assert(E.decodeShareState(E.encodeShareState({ ctype: 'seventh', set: '5432', inv: 'inv3' })).state.inv === 'inv3', 'septymy w linku');
 
 /* „Co jeśli?” — zapytanie do modelu i sprawdzanie odpowiedzi */
 section('Co jeśli?');
