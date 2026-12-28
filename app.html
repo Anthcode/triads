@@ -3869,7 +3869,7 @@ function init() {
   $('#ex-clear').addEventListener('click', FretboardExplorer.clear);
   $('#play').addEventListener('click', () => startPlayback(false));
   $('#practice').addEventListener('click', () => startPlayback(true));
-  $('#stop').addEventListener('click', () => { Audio.stop(); transportIdle(); });
+  $('#stop').addEventListener('click', () => { Audio.stop(); transportIdle(); FretboardView.halt(); });
   $('#copy').addEventListener('click', () => {
     if (!state.plan) generate();
     if (!state.plan) return;
