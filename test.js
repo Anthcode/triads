@@ -682,6 +682,22 @@ const melRt = E.decodeShareState(E.encodeShareState({ melody: ['3', null, '1'] }
 assert(JSON.stringify(melRt) === '["3",null,"1"]', 'roundtrip melodii w linku');
 assert(E.encodeShareState({ melody: [null] }) === '' && E.decodeShareState('m=9,x').state.melody.every(x => x === null), 'pusta i śmieciowa melodia');
 
+section('Teoria: tryb bez toniki, tonacje molowe, strojenie');
+const first = (p, scale) => E.suggestNext(E.parseProgression(p, 'A').chords, 'A', { scale, limit: 20 }).map((s) => s.roman);
+assert(first('bVI-bVII', 'minor')[0] === 'i', 'bVI-bVII w a-moll → i, nie akordy durowe');
+assert(!first('iv-V', 'minor').includes('I') && first('iv-V', 'harmonic')[0] === 'i', 'iv-V w moll rozwiązuje się na i');
+assert(first('iv-i', 'major').includes('bVII'), 'tonika w progresji ważniejsza niż skala: iv-i to moll');
+assert(E.keysFor('minor').includes('C#') && E.keysFor('minor').includes('G#') && !E.keysFor('minor').includes('Db'), 'moll: cis i gis zamiast des i as');
+assert(E.keysFor('major').includes('Db') && E.keysFor('major').includes('Ab'), 'dur: Des i As bez zmian');
+assert(E.keyForScale('Db', 'harmonic') === 'C#' && E.keyForScale('G#', 'major') === 'Ab' && E.keyForScale('X', 'major') === null, 'tonika przenosi się między listami');
+assert(E.spellScale('C#', 'minor').map((n) => n.name).join(' ') === 'C♯ D♯ E F♯ G♯ A B', 'pisownia cis-moll');
+let worst = 0;
+for (const sr of [44100, 48000]) for (let m = 36; m <= 86; m++) {
+  const f = E.midiToFreq(m), t = E.pluckTuning(f, sr);
+  worst = Math.max(worst, Math.abs(1200 * Math.log2((sr / (t.period - 0.5)) * t.rate / f)));
+}
+assert(worst < 0.01, 'strojenie syntezatora: okres z korektą trafia w wysokość');
+
 /* „Co jeśli?” — zapytanie do modelu i sprawdzanie odpowiedzi */
 section('Co jeśli?');
 const W = require('./whatif.js');
