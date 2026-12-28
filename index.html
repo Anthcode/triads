@@ -277,7 +277,7 @@ footer { display: flex; flex-wrap: wrap; gap: 8px 24px; justify-content: space-b
   // lista gotowych progresji — linki otwierają je od razu w aplikacji
   Engine.PRESETS.forEach((p) => {
     const li = document.createElement('li');
-    const hash = Engine.encodeShareState({ key: 'C', scale: /^i-/.test(p.text) ? 'minor' : 'major', prog: p.text });
+    const hash = Engine.encodeShareState({ key: 'C', scale: p.name === 'Frygijska' ? 'phrygian' : /^i-/.test(p.text) ? 'minor' : 'major', prog: p.text });
     li.innerHTML = `<a href="app.html#${hash}"><b>${p.name}</b><code>${p.text.replace(/-/g, '–')}</code><span aria-hidden="true">→</span></a>`;
     $('presets').appendChild(li);
   });

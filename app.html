@@ -153,6 +153,22 @@ button.play.lit { box-shadow: 0 0 0 4px var(--amber-soft); }
 .chip:hover { background: var(--amber); }
 .chip code { font-family: var(--mono); color: var(--ink-dim); }
 
+/* — „Co jeśli?”: wersje progresji od modelu — */
+.whatif { margin: 0 0 16px; }
+.wi-dirs, .wi-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.wi-dirs .chip:disabled { opacity: .4; cursor: progress; }
+#wi-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; margin-top: 10px; }
+#wi-list:empty { display: none; }
+.wi-card { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 2px solid var(--edge); border-radius: var(--radius); background: var(--panel); }
+.wi-card.mine { border-style: dashed; }
+.wi-card h3 { margin: 0; font-size: 16px; }
+.wi-card p { margin: 0; font-size: 13px; color: var(--ink-dim); }
+.wi-chords { display: flex; flex-wrap: wrap; gap: 4px; }
+.wi-chords span { padding: 3px 8px; border: 1.5px solid var(--line); border-radius: 10px; text-align: center; }
+.wi-chords b { display: block; font-size: 15px; }
+.wi-chords i { display: block; font: 11px var(--mono); color: var(--ink-dim); }
+.wi-actions { margin-top: auto; }
+
 /* — propozycje „co dalej?” — */
 .suggest { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
 .suggest-label { font: 700 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-dim); }
@@ -187,9 +203,15 @@ button.play.lit { box-shadow: 0 0 0 4px var(--amber-soft); }
   position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%); z-index: 60;
   background: var(--mint); color: #15110c; border: 2px solid #15110c; font-weight: 800;
   padding: 8px 18px; border-radius: 999px; opacity: 0; pointer-events: none;
-  transition: opacity .25s;
+  visibility: hidden; transition: opacity .25s, visibility .25s;
 }
-.toast.show { opacity: 1; }
+.toast.show { opacity: 1; visibility: visible; }
+.toast.act { display: flex; align-items: center; gap: 12px; width: max-content; max-width: 92vw; border-radius: 16px; }
+.toast.act.show { pointer-events: auto; }
+.toast u { text-decoration: none; background: #15110c; color: var(--mint); border-radius: 6px; padding: 0 6px; }
+.toast button { flex: none; font: inherit; cursor: pointer; background: #15110c; color: #fff; border: 0; border-radius: 999px; padding: 8px 14px; }
+.just-added { animation: just-added 2s ease; }
+@keyframes just-added { 0%, 100% { box-shadow: 0 0 0 0 transparent; } 15%, 75% { box-shadow: 0 0 0 4px var(--mint); } }
 
 /* — gryf-scena — */
 #fb-wrap { margin-top: 16px; }
@@ -411,6 +433,9 @@ button, .chip, label.opt { touch-action: manipulation; -webkit-tap-highlight-col
   #m-cap { order: 3; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; margin: 6px 4px 0; font: 12px var(--mono); color: var(--ink-dim); }
   #m-cap b { color: var(--flame-text); }
   #prog-out { order: 4; }
+  #whatif { order: 9; margin-top: 14px; }
+  #wi-dirs .suggest-label { flex-basis: 100%; }
+  #wi-list { grid-template-columns: 1fr; }
   #prog-out .cost, #prog-out .fulltab { display: none; }
   #prog-out .flow { display: none; }
   #pane-prog[data-view="chords"] .flow { display: grid; grid-template-columns: 1fr; margin-top: 10px; }
@@ -561,7 +586,7 @@ button, .chip, label.opt { touch-action: manipulation; -webkit-tap-highlight-col
       <h1>Triady<span class="dot">.</span></h1>
       <a class="home" href="index.html">← Strona główna</a>
     </div>
-    <p>Zamknięte triady i diady (power chordy, tercje) na zestawach strun, diatonika tonacji
+    <p>Zamknięte triady, septymy i diady (power chordy, tercje) na zestawach strun, diatonika tonacji
        i progresje z minimalnym prowadzeniem głosów — także do posłuchania.</p>
   </header>
 
@@ -584,6 +609,7 @@ button, .chip, label.opt { touch-action: manipulation; -webkit-tap-highlight-col
         <option value="root">pozycja zasadnicza</option>
         <option value="inv1">I przewrót</option>
         <option value="inv2">II przewrót</option>
+        <option value="inv3">III przewrót</option>
       </select></div>
     <div class="ctrl"><label>Progi</label>
       <div class="fret-range">
@@ -631,6 +657,11 @@ button, .chip, label.opt { touch-action: manipulation; -webkit-tap-highlight-col
       <span class="suggest-label">Co dalej?</span>
     </div>
     <div class="chips" id="presets"></div>
+    <div class="whatif" id="whatif">
+      <div class="wi-dirs" id="wi-dirs" role="group" aria-label="Co jeśli?"><span class="suggest-label">Co jeśli?</span></div>
+      <p class="hint" id="wi-status" role="status" hidden></p>
+      <div id="wi-list"></div>
+    </div>
     <div class="melody" id="melody-row" hidden></div>
 
     <div id="transport-home">
@@ -716,6 +747,7 @@ button, .chip, label.opt { touch-action: manipulation; -webkit-tap-highlight-col
 <div class="m-only" id="m-sheet" role="dialog" aria-modal="true" aria-label="Dodaj akord" hidden></div>
 <div class="m-only" id="m-undo" hidden><span>Usunięto akord</span><button type="button" class="m-btn">Cofnij</button></div>
 
+<script src="whatif.js"></script>
 <script>
 /* === engine.js — czysty, deterministyczny silnik (testowalny w Node i w przeglądarce) === */
 (function (root, factory) {
@@ -733,6 +765,9 @@ button, .chip, label.opt { touch-action: manipulation; -webkit-tap-highlight-col
     minor:    [0, 2, 3, 5, 7, 8, 10],
     harmonic: [0, 2, 3, 5, 7, 8, 11],
     melodic:  [0, 2, 3, 5, 7, 9, 11],
+    dorian:     [0, 2, 3, 5, 7, 9, 10],
+    phrygian:   [0, 1, 3, 5, 7, 8, 10],
+    mixolydian: [0, 2, 4, 5, 7, 9, 10],
   };
   const MAJOR_STEPS = SCALE_STEPS.major;
 
@@ -741,6 +776,9 @@ button, .chip, label.opt { touch-action: manipulation; -webkit-tap-highlight-col
     minor:    'molowa naturalna',
     harmonic: 'molowa harmoniczna',
     melodic:  'molowa melodyczna (wznosząca)',
+    dorian:     'dorycka',
+    phrygian:   'frygijska',
+    mixolydian: 'miksolidyjska',
   };
   function scaleLabel(key) { return SCALE_LABEL[key] || key; }
 
@@ -761,13 +799,27 @@ button, .chip, label.opt { touch-action: manipulation; -webkit-tap-highlight-col
     M3: { intervals: [0, 4], step: 2, suffix: '(no5)',  label: 'tercja wielka' },
     m3: { intervals: [0, 3], step: 2, suffix: 'm(no5)', label: 'tercja mała' },
   };
-  // typ akordu sterujący całą aplikacją: triada albo diada danej rodziny;
+  /* — septymowe (czterodźwięki): triada + septyma (litera o 6 kroków dalej) — */
+  const SEVENTH_QUALITIES = {
+    maj7:  { intervals: [0, 4, 7, 11], triad: 'maj', suffix: 'maj7',    roman: 'maj7',  label: 'durowy z septymą wielką (maj7)' },
+    dom7:  { intervals: [0, 4, 7, 10], triad: 'maj', suffix: '7',       roman: '7',     label: 'dominantowy (7)' },
+    min7:  { intervals: [0, 3, 7, 10], triad: 'min', suffix: 'm7',      roman: '7',     label: 'molowy z septymą małą (m7)' },
+    mmaj7: { intervals: [0, 3, 7, 11], triad: 'min', suffix: 'm(maj7)', roman: 'maj7',  label: 'molowy z septymą wielką' },
+    m7b5:  { intervals: [0, 3, 6, 10], triad: 'dim', suffix: 'm7♭5',    roman: 'ø7',    label: 'półzmniejszony (m7♭5)' },
+    dim7:  { intervals: [0, 3, 6, 9],  triad: 'dim', suffix: '°7',      roman: '°7',    label: 'zmniejszony (°7)' },
+    augmaj7: { intervals: [0, 4, 8, 11], triad: 'aug', suffix: 'maj7♯5', roman: '+maj7', label: 'zwiększony z septymą wielką' },
+    aug7:  { intervals: [0, 4, 8, 10], triad: 'aug', suffix: '7♯5',     roman: '+7',    label: 'zwiększony z septymą małą' },
+  };
+
+  // typ akordu sterujący całą aplikacją: triada, septymowy albo diada danej rodziny;
   // `size` = liczba głosów (dobór zestawów strun i przewrotów), `family` = który
   // składnik triady zostaje obok prymy ('fifth' → power chord, 'third' → tercja)
   const CHORD_TYPES = {
     triad: { label: 'triada (3 dźwięki)',            size: 3, family: null },
+    seventh: { label: 'septymowy (4 dźwięki)',   size: 4, family: null },
     dyad5: { label: 'diada — kwinty (power chords)',  size: 2, family: 'fifth' },
     dyad3: { label: 'diada — tercje',                 size: 2, family: 'third' },
+    power8: { label: 'power chord z oktawą (3 struny)', size: 3, family: 'fifth', octave: true },
   };
 
   const mod12 = (n) => ((n % 12) + 12) % 12;
@@ -801,6 +853,18 @@ button, .chip, label.opt { touch-action: manipulation; -webkit-tap-highlight-col
     if (m[3]) alt = m[3].length;
     if (m[4]) alt = -m[4].length;
     return { pc: mod12(NAT_PC[letter] + alt), letter, alt };
+  }
+
+  // tonacje do wyboru: w moll cis i gis (4 i 5 krzyżyków) zamiast des i as
+  const MAJOR_KEYS = ['C', 'G', 'D', 'A', 'E', 'B', 'F#', 'Db', 'Ab', 'Eb', 'Bb', 'F'];
+  const MINOR_KEYS = ['C', 'G', 'D', 'A', 'E', 'B', 'F#', 'C#', 'G#', 'Eb', 'Bb', 'F'];
+  const keysFor = (scaleKey) => (scaleMode(scaleKey) === 'major' ? MAJOR_KEYS : MINOR_KEYS).slice();
+
+  // ta sama tonika w pisowni właściwej dla skali (Db-moll → C#-moll); null = nieznana
+  function keyForScale(key, scaleKey) {
+    const t = parseNote(String(key));
+    if (!t) return null;
+    return keysFor(scaleKey).find((k) => parseNote(k).pc === t.pc) || null;
   }
 
   // litery + nazwy nut skali (kolejne litery od toniki, znak dobrany do pc)
@@ -854,6 +918,53 @@ button, .chip, label.opt { touch-action: manipulation; -webkit-tap-highlight-col
     };
   }
 
+  function buildSeventh(rootName, quality) {
+    const r = parseNote(rootName);
+    const q = SEVENTH_QUALITIES[quality];
+    if (!r || !q) return null;
+    const li = LETTERS.indexOf(r.letter);
+    const pcs = q.intervals.map((st) => mod12(r.pc + st));
+    const names = pcs.map((pc, i) => spellPc(pc, LETTERS[(li + 2 * i) % 7]));
+    return {
+      kind: 'seventh', rootPc: r.pc, rootName: names[0], quality,
+      pcs, names, name: names[0] + q.suffix,
+    };
+  }
+
+  // triada, na której stoi akord septymowy (inne akordy bez zmian)
+  function toTriad(chord) {
+    if (!chord || !Array.isArray(chord.pcs) || chord.pcs.length !== 4) return chord;
+    const t = buildChord(chord.rootName, SEVENTH_QUALITIES[chord.quality].triad);
+    if (chord.degree !== undefined) t.degree = chord.degree;
+    if (chord.roman !== undefined) t.roman = chord.roman.replace(/(ø7?|°7|maj7|M7|7)$/, (m) => (m[0] === 'ø' || m[0] === '°' ? '°' : ''));
+    return t;
+  }
+
+  const SEVENTH_DEFAULT = { maj: 'dom7', min: 'min7', dim: 'dim7', aug: 'aug7' };
+
+  // septyma dla zwykłej triady: z wybranej skali, a dla zapożyczeń z dur / moll
+  // naturalnej / harmonicznej (np. iv w C-dur → Fm7, bVI → A♭maj7)
+  function seventhFor(chord, tonicName, scaleKey = 'major') {
+    if (!chord || !Array.isArray(chord.pcs)) return null;
+    if (chord.pcs.length === 4) return chord;
+    if (chord.pcs.length !== 3) return null;
+    let found = null;
+    for (const sc of [scaleKey, 'major', 'minor', 'harmonic']) {
+      const scale = tonicName && spellScale(tonicName, sc);
+      if (!scale) continue;
+      const d = scale.findIndex((n) => n.pc === chord.rootPc);
+      if (d < 0 || [2, 4].some((k, i) => scale[(d + k) % 7].pc !== chord.pcs[i + 1])) continue;
+      const iv = mod12(scale[(d + 6) % 7].pc - chord.rootPc);
+      found = Object.keys(SEVENTH_QUALITIES).find((key) => SEVENTH_QUALITIES[key].triad === chord.quality
+        && SEVENTH_QUALITIES[key].intervals[3] === iv);
+      if (found) break;
+    }
+    const s = buildSeventh(chord.rootName, found || SEVENTH_DEFAULT[chord.quality]);
+    if (chord.degree !== undefined) s.degree = chord.degree;
+    if (chord.roman !== undefined) s.roman = chord.roman.replace(/[°+]$/, '') + SEVENTH_QUALITIES[s.quality].roman;
+    return s;
+  }
+
   // jakość diady z interwału (półtony) w danej rodzinie; null = poza katalogiem
   function dyadQualityFrom(semis, family) {
     const step = family === 'third' ? 2 : 4;
@@ -881,11 +992,20 @@ button, .chip, label.opt { touch-action: manipulation; -webkit-tap-highlight-col
     return d;
   }
 
+  // diada grana na trzech strunach: dźwięk z basu powtórzony oktawę wyżej
+  // (C5 → C‑G‑C). Składniki akordu się nie zmieniają, zmienia się tylko chwyt.
+  function withOctave(dyad) {
+    return dyad && Object.assign({}, dyad, { octave: true });
+  }
+
   // akord w postaci wybranego typu (CHORD_TYPES): triada bez zmian, diada z triady
-  function chordForType(chord, type = 'triad') {
+  function chordForType(chord, type = 'triad', tonicName, scaleKey) {
     const t = CHORD_TYPES[type];
-    if (!t || !t.family) return chord;
-    return triadToDyad(chord, t.family);
+    if (!t) return chord;
+    if (t.size === 4) return seventhFor(chord, tonicName, scaleKey);
+    if (!t.family) return toTriad(chord);
+    const dyad = triadToDyad(toTriad(chord), t.family);
+    return t.octave ? withOctave(dyad) : dyad;
   }
 
   /* — diatonika: triada na stopniu d = co druga nuta skali; jakość z realnych interwałów — */
@@ -920,7 +1040,7 @@ button, .chip, label.opt { touch-action: manipulation; -webkit-tap-highlight-col
 
   function parseDegree(token, tonicName) {
     const t = parseNote(tonicName);
-    const m = /^([b♭]{1,2}|[#♯]{1,2})?(VII|VI|V|IV|III|II|I|vii|vi|v|iv|iii|ii|i)(°|o|dim|\+|aug)?$/.exec(token.trim());
+    const m = /^([b♭]{1,2}|[#♯]{1,2})?(VII|VI|V|IV|III|II|I|vii|vi|v|iv|iii|ii|i)(°|o|dim|\+|aug|ø)?(maj7|M7|7)?$/.exec(token.trim());
     if (!m || !t) return null;
     const alt = m[1] ? (/[#♯]/.test(m[1]) ? m[1].length : -m[1].length) : 0;
     const numeral = m[2];
@@ -929,9 +1049,20 @@ button, .chip, label.opt { touch-action: manipulation; -webkit-tap-highlight-col
     let quality = isUpper ? 'maj' : 'min';
     if (m[3] === '°' || m[3] === 'o' || m[3] === 'dim') quality = 'dim';
     if (m[3] === '+' || m[3] === 'aug') quality = 'aug';
+    // septyma: V7 (dominantowy), Imaj7, ii7, viiø7, vii°7, imaj7 (molowy z wielką)
+    const major7 = m[4] === 'maj7' || m[4] === 'M7';
+    let seventh = null;
+    if (m[3] === 'ø') { if (major7) return null; seventh = 'm7b5'; quality = 'dim'; }
+    else if (m[4]) {
+      seventh = quality === 'maj' ? (major7 ? 'maj7' : 'dom7')
+        : quality === 'min' ? (major7 ? 'mmaj7' : 'min7')
+        : quality === 'aug' ? (major7 ? 'augmaj7' : 'aug7')
+        : (major7 ? null : 'dim7');
+      if (!seventh) return null;
+    }
     const pc = mod12(t.pc + MAJOR_STEPS[idx] + alt);
     const letter = LETTERS[(LETTERS.indexOf(t.letter) + idx) % 7];
-    const chord = buildChord(spellPc(pc, letter), quality);
+    const chord = seventh ? buildSeventh(spellPc(pc, letter), seventh) : buildChord(spellPc(pc, letter), quality);
     if (!chord) return null;
     chord.roman = token.trim();
     chord.degree = idx + 1;
@@ -980,6 +1111,8 @@ button, .chip, label.opt { touch-action: manipulation; -webkit-tap-highlight-col
       'bVI':  { 'bVII': 4, 'V': 3, 'I': 2 },
       'bIII': { 'bVII': 3, 'bVI': 3, 'IV': 2 },
       'iv':   { 'I': 4, 'V': 2, 'bVII': 1 },
+      'v':    { 'IV': 4, 'I': 3, 'bVII': 2 },          // miksolidyjska
+      'iii°': { 'IV': 3, 'vi': 2 },
     },
     minor: {
       'i':    { 'iv': 5, 'bVII': 4, 'bVI': 4, 'V': 4, 'v': 3, 'bIII': 3, 'ii°': 2, 'bII': 2, 'vii°': 1 },
@@ -992,6 +1125,12 @@ button, .chip, label.opt { touch-action: manipulation; -webkit-tap-highlight-col
       'bVI':  { 'V': 6, 'bVII': 4, 'iv': 2, 'i': 2 },
       'bVII': { 'i': 4, 'bVI': 3, 'bIII': 2, 'iv': 2 },
       'vii°': { 'i': 6, 'V': 2 },
+      // akordy skali doryckiej i frygijskiej
+      'ii':   { 'i': 3, 'bIII': 2, 'IV': 1 },
+      'IV':   { 'i': 5, 'bVII': 3, 'bIII': 2 },
+      'vi°':  { 'bVII': 3, 'i': 2 },
+      'v°':   { 'bVI': 3, 'i': 2 },
+      'bvii': { 'i': 4, 'bVI': 2, 'bII': 2 },
     },
   };
   const SUGGEST_CANDIDATES = {
@@ -1011,14 +1150,15 @@ button, .chip, label.opt { touch-action: manipulation; -webkit-tap-highlight-col
     'i-bVI-bVII-V', 'i-bVII-bVI-bVII', 'i-bII', 'i-bvii-bVI-bII',
   ];
 
-  // tryb dur/moll wnioskowany z pierwszego akordu progresji (i → moll)
-  function inferMode(chords) {
-    if (chords.length && chords[0].degree === 1) {
-      return chords[0].quality === 'min' ? 'minor' : 'major';
-    }
-    return 'major';
+  // tryb dur/moll z pierwszego akordu tonicznego progresji (i → moll, I → dur);
+  // bez toniki (np. bVI-bVII) decyduje wybrana skala
+  function inferMode(chords, tonicPc, scale) {
+    const tonic = chords.find((c) => c.rootPc === tonicPc && (c.quality === 'min' || c.quality === 'maj'));
+    if (tonic) return tonic.quality === 'min' ? 'minor' : 'major';
+    return scale && SCALE_STEPS[scale] ? scaleMode(scale) : 'major';
   }
-  const scaleMode = (sc) => (sc === 'major' ? 'major' : 'minor');
+  // tryb wg tercji skali: miksolidyjska jest durowa, dorycka i frygijska molowe
+  const scaleMode = (sc) => (sc === 'major' || sc === 'mixolydian' ? 'major' : 'minor');
 
   // bonus za kontynuację znanego wzorca: sufiks progresji (do 3 akordów)
   // dopasowany cyklicznie do korpusu; dłuższy kontekst → większy bonus
@@ -1052,10 +1192,10 @@ button, .chip, label.opt { touch-action: manipulation; -webkit-tap-highlight-col
     const DIA_BONUS = 2, BORROW_PENALTY = 1;
     const t = parseNote(tonicName);
     if (!t || !Array.isArray(chords)) return [];
+    chords = chords.map(toTriad);                     // tabele i korpus są triadowe
     let m;
     if (mode === 'minor' || mode === 'major') m = mode;
-    else if (chords.length) m = inferMode(chords);
-    else m = scale && SCALE_STEPS[scale] ? scaleMode(scale) : 'major';
+    else m = inferMode(chords, t.pc, scale);
     const sc = scale && SCALE_STEPS[scale] && scaleMode(scale) === m ? scale : null;
     const dia = sc ? new Set(diatonicTriads(tonicName, sc).map((c) => c.roman)) : null;
     const table = NEXT_WEIGHTS[m];
@@ -1115,6 +1255,7 @@ button, .chip, label.opt { touch-action: manipulation; -webkit-tap-highlight-col
   };
   const OPEN_MIDI = TUNINGS.standard.open;          // domyślny strój (zgodność wstecz)
   const STRING_SETS = {
+    '4321': [4, 3, 2, 1], '5432': [5, 4, 3, 2], '6543': [6, 5, 4, 3],   // septymy
     '321': [3, 2, 1], '432': [4, 3, 2], '543': [5, 4, 3], '654': [6, 5, 4],
     // diady: pary sąsiednie (power chordy, tercje) i z przeskokiem struny
     // (seksty / kwarty leżą wygodniej na 4‑2, 3‑1 niż na parach sąsiednich)
@@ -1124,6 +1265,7 @@ button, .chip, label.opt { touch-action: manipulation; -webkit-tap-highlight-col
   // klucze zestawów dla liczby głosów, w kolejności do UI (klucze liczbowe
   // obiektu JS sortują się same, więc kolejność trzymamy jawnie)
   const STRING_SET_ORDER = {
+    4: ['4321', '5432', '6543'],
     3: ['321', '432', '543', '654'],
     2: ['21', '32', '43', '54', '65', '31', '42', '53', '64'],
   };
@@ -1142,8 +1284,12 @@ button, .chip, label.opt { touch-action: manipulation; -webkit-tap-highlight-col
   /* === triad-generator.js === */
   const INVERSIONS = { root: [0, 1, 2], inv1: [1, 2, 0], inv2: [2, 0, 1] };
   const DYAD_INVERSIONS = { root: [0, 1], inv1: [1, 0] };   // diada ma jeden przewrót
-  const INVERSION_NAME = { root: 'pozycja zasadnicza', inv1: 'I przewrót', inv2: 'II przewrót' };
-  function inversionsFor(size) { return size === 2 ? DYAD_INVERSIONS : INVERSIONS; }
+  // septymy w układzie drop 2 (ciasne są na gitarze w większości niegrywalne):
+  // drugi głos od góry ciasnego akordu schodzi o oktawę; klucz = dźwięk w basie
+  const SEVENTH_INVERSIONS = { root: [0, 2, 3, 1], inv1: [1, 3, 0, 2], inv2: [2, 0, 1, 3], inv3: [3, 1, 2, 0] };
+  const INVERSION_NAME = { root: 'pozycja zasadnicza', inv1: 'I przewrót', inv2: 'II przewrót', inv3: 'III przewrót' };
+  const OCTAVE_INVERSIONS = { root: [0, 1, 0], inv1: [1, 0, 1] };
+  function inversionsFor(size) { return size === 2 ? DYAD_INVERSIONS : size === 4 ? SEVENTH_INVERSIONS : INVERSIONS; }
 
   // Generator N-głosowy (N = liczba składników akordu: 3 dla triady, 2 dla diady).
   // Zestaw strun musi mieć tyle strun, ile akord głosów — inaczej pusta lista,
@@ -1153,10 +1299,10 @@ button, .chip, label.opt { touch-action: manipulation; -webkit-tap-highlight-col
     const set = STRING_SETS[setKey];
     const tun = TUNINGS[tuning];
     if (!set || !chord || !Array.isArray(chord.pcs) || !tun) return [];
-    const n = chord.pcs.length;
+    const n = chord.octave ? 3 : chord.pcs.length;   // liczba głosów
     if (set.length !== n) return [];
     const open = tun.open;
-    const table = inversionsFor(n);
+    const table = chord.octave ? OCTAVE_INVERSIONS : inversionsFor(n);
     const invs = inversionFilter === 'all' ? Object.keys(table)
       : (table[inversionFilter] ? [inversionFilter] : []);
     const out = [];
@@ -1170,7 +1316,13 @@ button, .chip, label.opt { touch-action: manipulation; -webkit-tap-highlight-col
         if (i < n) { for (const f of perString[i]) { frets[i] = f; walk(i + 1); } return; }
         const midis = frets.map((f, k) => open[set[k]] + f);
         for (let k = 1; k < n; k++) if (!(midis[k - 1] < midis[k])) return;   // głosy rosnące
-        if (midis[n - 1] - midis[0] >= 12) return;                            // pozycja zamknięta
+        if (chord.octave) { if (midis[2] - midis[0] !== 12) return; }          // skrajne głosy w oktawie
+        else if (n < 4 && midis[n - 1] - midis[0] >= 12) return;              // pozycja zamknięta
+        if (n === 4) {                                  // drop 2: sąsiednie głosy bliżej niż oktawa
+          for (let k = 1; k < n; k++) if (midis[k] - midis[k - 1] >= 12) return;
+          const held = frets.filter((x) => x > 0);      // i chwyt w zasięgu dłoni
+          if (held.length && Math.max.apply(null, held) - Math.min.apply(null, held) > 5) return;
+        }
         const fr = frets.slice();
         out.push({
           inversion: inv, inversionName: INVERSION_NAME[inv],
@@ -1187,14 +1339,14 @@ button, .chip, label.opt { touch-action: manipulation; -webkit-tap-highlight-col
   }
 
   /* — melodia na górze: który składnik akordu ma być w najwyższym głosie — */
-  const MELODY_TONES = ['1', '3', '5'];              // pryma, tercja, kwinta
+  const MELODY_TONES = ['1', '3', '5', '7'];         // pryma, tercja, kwinta, septyma
 
   // klasa wysokości składnika albo null, gdy akord go nie ma (power chord nie
   // ma tercji, diada tercjowa nie ma kwinty) — wtedy melodia nie ogranicza
   function memberPc(chord, tone) {
     const i = MELODY_TONES.indexOf(tone);
     if (i < 0 || !chord || !Array.isArray(chord.pcs)) return null;
-    if (chord.pcs.length === 3) return chord.pcs[i];
+    if (chord.pcs.length >= 3) return i < chord.pcs.length ? chord.pcs[i] : null;
     if (i === 0) return chord.pcs[0];
     const own = DYAD_QUALITIES[chord.quality].step === 4 ? 2 : 1;
     return i === own ? chord.pcs[1] : null;
@@ -1241,32 +1393,59 @@ button, .chip, label.opt { touch-action: manipulation; -webkit-tap-highlight-col
     const stepCost = (a, b) => transitionCost(a, b)
       + (withMelody ? 0.5 * Math.max(0, Math.abs(top(a) - top(b)) - 4) : 0);
     const nodeCost = (v) => EPS * (v.position + (v.stringSet === setKey ? 0 : 1));
-    let cost = layers[0].map(nodeCost);
-    let back = [layers[0].map(() => -1)];
-    for (let i = 1; i < layers.length; i++) {
-      const next = []; const bk = [];
-      for (let j = 0; j < layers[i].length; j++) {
-        let best = Infinity, arg = -1;
-        for (let k = 0; k < layers[i - 1].length; k++) {
-          const c = cost[k] + stepCost(layers[i - 1][k], layers[i][j]);
-          if (c < best) { best = c; arg = k; }
+    // Viterbi od pierwszej warstwy `first`; `close` = koszt domknięcia pętli
+    const solve = (first, close) => {
+      let cost = first.map(nodeCost);
+      const back = [first.map(() => -1)];
+      const at = (i) => (i ? layers[i] : first);
+      for (let i = 1; i < layers.length; i++) {
+        const next = []; const bk = [];
+        for (let j = 0; j < layers[i].length; j++) {
+          let best = Infinity, arg = -1;
+          for (let k = 0; k < at(i - 1).length; k++) {
+            const c = cost[k] + stepCost(at(i - 1)[k], layers[i][j]);
+            if (c < best) { best = c; arg = k; }
+          }
+          next.push(best + nodeCost(layers[i][j]));
+          bk.push(arg);
         }
-        next.push(best + nodeCost(layers[i][j]));
-        bk.push(arg);
+        cost = next; back.push(bk);
       }
-      cost = next; back.push(bk);
-    }
-    let j = 0;
-    for (let k = 1; k < cost.length; k++) if (cost[k] < cost[j]) j = k;
-    const pick = [];
-    for (let i = layers.length - 1; i >= 0; i--) { pick.unshift(layers[i][j]); j = back[i][j]; }
+      const end = at(layers.length - 1);
+      const closed = cost.map((c, k) => c + close(end[k]));
+      let j = 0;
+      for (let k = 1; k < closed.length; k++) if (closed[k] < closed[j]) j = k;
+      const path = [];
+      const total = closed[j];
+      for (let i = layers.length - 1; i >= 0; i--) { path.unshift(at(i)[j]); j = back[i][j]; }
+      return { total, path };
+    };
+    // opts.loop: progresja wraca na początek, więc liczy się też ten ruch —
+    // sprawdzamy każdy chwyt startowy osobno
+    let pick;
+    if (opts.loop && layers.length > 1) {
+      let best = null;
+      for (const s of layers[0]) {
+        const r = solve([s], (v) => stepCost(v, s));
+        if (!best || r.total < best.total) best = r;
+      }
+      pick = best.path;
+    } else pick = solve(layers[0], () => 0).path;
     let total = 0;
     for (let i = 1; i < pick.length; i++) total += transitionCost(pick[i - 1], pick[i]);
-    return { ok: true, voicings: pick, totalCost: total };
+    const loopCost = pick.length > 1 ? transitionCost(pick[pick.length - 1], pick[0]) : 0;
+    return { ok: true, voicings: pick, totalCost: total, loopCost };
   }
 
   /* === audio-schedule.js — czyste funkcje harmonogramu (testowalne bez AudioContext) === */
   function midiToFreq(midi) { return 440 * Math.pow(2, (midi - 69) / 12); }
+
+  // Karplus-Strong z uśrednianiem sąsiednich próbek ma okres N − 0,5 próbki, a N
+  // jest całkowite, więc samo z siebie fałszuje. `rate` (playbackRate) to koryguje.
+  function pluckTuning(freq, sampleRate) {
+    const period = Math.max(2, Math.round(sampleRate / freq));
+    return { period, rate: (freq * (period - 0.5)) / sampleRate };
+  }
 
   // strum: głosy bas→sopran z małym opóźnieniem
   function strumEvents(voicing, opts = {}) {
@@ -1349,7 +1528,10 @@ button, .chip, label.opt { touch-action: manipulation; -webkit-tap-highlight-col
     for (const stp of def.steps) {
       if (stp.beat >= beatsPerChord) continue;         // wzorzec nie wystaje poza akord
       const t0 = at + stp.beat * beat;
-      if (stp.type === 'voice') push(stp.voice % n, t0, stp.len, stp.vel);
+      if (stp.type === 'voice') {                       // 4 głosy: arpeggio w górę i w dół
+        const v = n === 4 ? [0, 1, 2, 3, 2, 1, 2, 1][Math.round(stp.beat * 2)] : stp.voice % n;
+        push(v, t0, stp.len, stp.vel);
+      }
       else {
         const order = [];
         for (let v = 0; v < n; v++) order.push(stp.type === 'up' ? n - 1 - v : v);
@@ -1507,15 +1689,24 @@ button, .chip, label.opt { touch-action: manipulation; -webkit-tap-highlight-col
   // zmienia litery) — stąd np. w C-dur zaznaczone A♭/G♯ pisze się A♭ (bVI).
   // stopień dla prymy względem toniki: minimalna alteracja, przy remisie bemol;
   // litera wynika ze stopnia (alteracja nie zmienia litery)
-  function nearestDegree(rootPc, tonic) {
+  // `raised`: akordy zmniejszone spoza skali prowadzą zwykle w górę (C♯° → Dm),
+  // więc przy remisie dostają krzyżyk zamiast bemola
+  function nearestDegree(rootPc, tonic, raised = false) {
     const ctr = (x) => { const r = mod12(x); return r > 6 ? r - 12 : r; };
     let best = null;
     for (let d = 0; d < 7; d++) {
       const alt = ctr(rootPc - tonic.pc - MAJOR_STEPS[d]);
-      const rank = Math.abs(alt) * 2 + (alt > 0 ? 1 : 0);
+      const rank = Math.abs(alt) * 2 + ((raised ? alt < 0 : alt > 0) ? 1 : 0);
       if (!best || rank < best.rank) best = { d, rank };
     }
     return { degree: best.d + 1, letter: LETTERS[(LETTERS.indexOf(tonic.letter) + best.d) % 7] };
+  }
+
+  // stopień prymy: dźwięk ze skali bierze jej literę, obcy — wg nearestDegree
+  function degreeOf(rootPc, tonic, scale, raised) {
+    const notes = spellScale(tonic.letter + accString(tonic.alt), scale) || [];
+    const d = notes.findIndex((n) => n.pc === rootPc);
+    return d >= 0 ? { degree: d + 1, letter: notes[d].letter } : nearestDegree(rootPc, tonic, raised);
   }
 
   function recognizeTriad(midis, opts = {}) {
@@ -1545,7 +1736,7 @@ button, .chip, label.opt { touch-action: manipulation; -webkit-tap-highlight-col
       : matches.find((x) => x.root === bassPc) || matches[0];   // aug: pryma = bas
     const t = parseNote(key);
     if (!t) return { ok: false, reason: 'Nieznana tonacja.' };
-    const deg = nearestDegree(m.root, t);
+    const deg = degreeOf(m.root, t, scale, m.q === 'dim');
     const chord = buildChord(spellPc(m.root, deg.letter), m.q);
     chord.degree = deg.degree;
     chord.roman = canonicalRoman(chord, t.pc);
@@ -1606,7 +1797,7 @@ button, .chip, label.opt { touch-action: manipulation; -webkit-tap-highlight-col
     const dia = diatonicTriads(key, scale);
     const cands = readings.map(([q, inv]) => {
       const rootPc = inv === 'root' ? pcs[0] : pcs[1];
-      const deg = nearestDegree(rootPc, t);
+      const deg = degreeOf(rootPc, t, scale, q === 'd5');
       const chord = buildDyad(spellPc(rootPc, deg.letter), q);
       chord.degree = deg.degree;
       chord.roman = canonicalRoman(chord, t.pc);
@@ -1630,6 +1821,56 @@ button, .chip, label.opt { touch-action: manipulation; -webkit-tap-highlight-col
     };
   }
 
+  // cztery dźwięki → akord septymowy; przy kilku odczytach (np. °7 jest
+  // symetryczny) wygrywa diatoniczny, potem pryma w basie
+  function recognizeSeventh(midis, opts = {}) {
+    const { key = 'C', scale = 'major' } = opts;
+    if (!Array.isArray(midis) || midis.length !== 4) return { ok: false, reason: 'Potrzebuję dokładnie czterech dźwięków.' };
+    const sorted = midis.slice().sort((a, b) => a - b);
+    const pcs = sorted.map(mod12);
+    const set = [...new Set(pcs)];
+    if (set.length < 4) return { ok: false, reason: 'Dźwięki się dublują — septymowy potrzebuje czterech różnych klas wysokości.' };
+    const t = parseNote(key);
+    if (!t) return { ok: false, reason: 'Nieznana tonacja.' };
+    const scaleNotes = spellScale(key, scale) || [];
+    const found = [];
+    for (const root of set) {
+      for (const q of Object.keys(SEVENTH_QUALITIES)) {
+        if (!SEVENTH_QUALITIES[q].intervals.every((i) => set.includes(mod12(root + i)))) continue;
+        const deg = degreeOf(root, t, scale, SEVENTH_QUALITIES[q].triad === 'dim');
+        const chord = buildSeventh(spellPc(root, deg.letter), q);
+        chord.degree = deg.degree;
+        const triad = toTriad(chord);
+        triad.degree = deg.degree;
+        chord.roman = canonicalRoman(triad, t.pc).replace(/[°+]$/, '') + SEVENTH_QUALITIES[q].roman;
+        const diatonic = chord.pcs.every((pc) => scaleNotes.some((n) => n.pc === pc));
+        found.push({ chord, quality: q, diatonic, rank: (diatonic ? 0 : 2) + (root === pcs[0] ? 0 : 1) });
+      }
+    }
+    if (!found.length) return { ok: false, reason: 'To nie jest żaden z obsługiwanych akordów septymowych.' };
+    const pick = found.sort((a, b) => a.rank - b.rank)[0];
+    const chord = pick.chord;
+    const inversion = ['root', 'inv1', 'inv2', 'inv3'][chord.pcs.indexOf(pcs[0])];
+    const noteNames = pcs.map((pc) => chord.names[chord.pcs.indexOf(pc)]);
+    return {
+      ok: true, chord, quality: pick.quality, rootPc: chord.rootPc, bassPc: pcs[0],
+      inversion, inversionName: INVERSION_NAME[inversion],
+      slashName: inversion === 'root' ? chord.name : chord.name + '/' + noteNames[0],
+      noteNames, roman: chord.roman, diatonic: pick.diatonic, midis: sorted,
+    };
+  }
+
+  // power chord z oktawą: trzy dźwięki, dwie klasy wysokości, skrajne w oktawie
+  function recognizePower(midis, opts = {}) {
+    const no = { ok: false, reason: 'To nie jest power chord z oktawą (np. C‑G‑C albo G‑C‑G).' };
+    if (!Array.isArray(midis) || midis.length !== 3) return no;
+    const [a, b, c] = midis.slice().sort((x, y) => x - y);
+    if (c - a !== 12) return no;
+    const res = recognizeDyad([a, b], opts);
+    if (!res.ok || DYAD_QUALITIES[res.quality].step !== 4) return no;
+    return Object.assign({}, res, { noteNames: res.noteNames.concat(res.noteNames[0]), midis: [a, b, c] });
+  }
+
   /* === share-state.js — stan aplikacji ⇄ fragment URL (czyste funkcje) === */
   // Format jak query string, ale we fragmencie: `#k=C&s=major&p=I-V-vi-IV…`.
   // Wartości są percent-encodowane — alterowane stopnie z `#` (np. `#iv°`)
@@ -1639,7 +1880,7 @@ button, .chip, label.opt { touch-action: manipulation; -webkit-tap-highlight-col
   // bpm · pt wzorzec rytmiczny · st tryb sceny · m melodia „3,5,-,1".
   // decode jest pobłażliwy: nieznane/zepsute pary pomija, liczby klamruje,
   // odwrócony zakres progów naprawia — śmieciowy hash nigdy nie wywraca UI.
-  const SHARE_INV = ['all', 'root', 'inv1', 'inv2'];
+  const SHARE_INV = ['all', 'root', 'inv1', 'inv2', 'inv3'];
   const clampInt = (x, lo, hi) => Math.min(hi, Math.max(lo, Math.round(Number(x))));
 
   function encodeShareState(st = {}) {
@@ -1706,7 +1947,7 @@ button, .chip, label.opt { touch-action: manipulation; -webkit-tap-highlight-col
   const PRESETS = [
     { name: 'Pop',           text: 'I-V-vi-IV' },
     { name: 'Andaluzyjska',  text: 'i-bVII-bVI-V' },
-    { name: 'Jazz ii-V-I',   text: 'ii-V-I' },
+    { name: 'Jazz ii-V-I',   text: 'ii7-V7-Imaj7' },
     { name: 'Lata 50.',      text: 'I-vi-IV-V' },
     { name: 'Rock',          text: 'I-bVII-IV-I' },
     { name: 'Metal',         text: 'i-bVI-bVII' },
@@ -1716,7 +1957,7 @@ button, .chip, label.opt { touch-action: manipulation; -webkit-tap-highlight-col
   return {
     LETTERS, NAT_PC, SCALE_STEPS, SCALE_LABEL, scaleLabel,
     QUALITY_INTERVALS, QUALITY_SUFFIX, OPEN_MIDI, STRING_SETS, STRING_NAMES, TUNINGS,
-    INVERSIONS, DYAD_INVERSIONS, INVERSION_NAME, PRESETS,
+    INVERSIONS, DYAD_INVERSIONS, INVERSION_NAME, PRESETS, withOctave, OCTAVE_INVERSIONS, SEVENTH_QUALITIES, buildSeventh, toTriad, seventhFor, recognizeSeventh, recognizePower, keysFor, keyForScale, pluckTuning,
     DYAD_QUALITIES, CHORD_TYPES, stringSetsFor, inversionsFor,
     mod12, spellPc, parseNote, spellScale, qualityFrom, buildChord,
     buildDyad, dyadQualityFrom, triadToDyad, chordForType,
@@ -1787,7 +2028,7 @@ const Audio = (() => {
     const key = Math.round(freq * 10);
     if (cache.has(key)) return cache.get(key);
     const sr = ctx.sampleRate;
-    const N = Math.max(2, Math.round(sr / freq));
+    const N = Engine.pluckTuning(freq, sr).period;
     const len = Math.floor(sr * dur);
     const buf = ctx.createBuffer(1, len, sr);
     const out = buf.getChannelData(0);
@@ -1814,6 +2055,7 @@ const Audio = (() => {
   function note(freq, when, dur, gain = 0.5, pan = 0) {
     const src = ctx.createBufferSource();
     src.buffer = pluckBuffer(freq, Math.max(dur, 1.2));
+    src.playbackRate.value = Engine.pluckTuning(freq, ctx.sampleRate).rate;   // strojenie
     const g = ctx.createGain();
     g.gain.setValueAtTime(gain, when);
     g.gain.setTargetAtTime(0, when + dur, 0.06);
@@ -2250,6 +2492,7 @@ const FretboardExplorer = (() => {
   const midiOf = (n) => openMidi()[n.string] + n.fret;
   const sortedMidis = () => sel.map(midiOf).sort((a, b) => a - b);
   const need = () => Engine.CHORD_TYPES[state.ctype].size;   // ile dźwięków rozpoznajemy
+  const NEED_TEXT = { 2: 'dwa dźwięki', 3: 'trzy dźwięki', 4: 'cztery dźwięki' };
 
   function windowRange() {
     const lo = Math.max(0, state.fmin);
@@ -2267,7 +2510,7 @@ const FretboardExplorer = (() => {
     svg = el('svg', { viewBox: `0 0 ${geo.width} ${geo.height}`, role: 'img',
                       'aria-label': need() === 2
                         ? 'klikalny gryf — zaznacz dwa dźwięki, żeby rozpoznać diadę'
-                        : 'klikalny gryf — zaznacz trzy dźwięki, żeby rozpoznać triadę' });
+                        : `klikalny gryf — zaznacz ${NEED_TEXT[need()]}, żeby rozpoznać akord` });
 
     const defs = el('defs', {}, svg);
     const grad = el('linearGradient', { id: 'wood-ex', x1: 0, y1: 0, x2: 0, y2: 1 }, defs);
@@ -2381,7 +2624,8 @@ const FretboardExplorer = (() => {
 
   function update() {
     const n = need();
-    const rec = n === 2 ? Engine.recognizeDyad : Engine.recognizeTriad;
+    const rec = hasOctave() ? Engine.recognizePower
+      : { 2: Engine.recognizeDyad, 3: Engine.recognizeTriad, 4: Engine.recognizeSeventh }[n];
     const res = sel.length === n
       ? rec(sortedMidis(), { key: state.key, scale: state.scale })
       : null;
@@ -2437,15 +2681,21 @@ const FretboardExplorer = (() => {
       hint.textContent = sel.length === 0
         ? (n === 2
           ? 'Klikaj pola na gryfie (także struny puste przed siodełkiem) — dwa dźwięki na dwóch strunach, a powiem Ci, co to za diada (power chord, tercja albo ich przewrót).'
-          : 'Klikaj pola na gryfie (także struny puste przed siodełkiem) — trzy dźwięki na trzech strunach, a powiem Ci, co to za triada.')
-        : `Jeszcze ${left === 1 ? 'jeden dźwięk' : left + ' dźwięki'}… (${n === 2 ? 'trzeci' : 'czwarty'} klik wypycha najstarszy, klik w zaznaczone pole odznacza)`;
+          : hasOctave()
+            ? 'Klikaj pola na gryfie (także struny puste przed siodełkiem) — trzy dźwięki na trzech strunach (np. pryma, kwinta, pryma), a powiem Ci, co to za power chord.'
+            : n === 4
+            ? 'Klikaj pola na gryfie (także struny puste przed siodełkiem) — cztery dźwięki na czterech strunach, a powiem Ci, co to za akord septymowy.'
+            : 'Klikaj pola na gryfie (także struny puste przed siodełkiem) — trzy dźwięki na trzech strunach, a powiem Ci, co to za triada.')
+        : `Jeszcze ${left === 1 ? 'jeden dźwięk' : left + ' dźwięki'}… (${{ 2: 'trzeci', 3: 'czwarty', 4: 'piąty' }[n]} klik wypycha najstarszy, klik w zaznaczone pole odznacza)`;
       return;
     }
     if (!res.ok) { hint.textContent = res.reason; return; }
     hint.textContent = '';
     const sub = res.chord.kind === 'dyad'
       ? `diada: ${Engine.DYAD_QUALITIES[res.quality].label} · brzmi jako ${res.interval.label} · ${res.inversionName}`
-      : `triada ${QUAL_PL[res.quality]} · ${res.inversionName}`;
+      : res.chord.kind === 'seventh'
+        ? `${Engine.SEVENTH_QUALITIES[res.quality].label} · ${res.inversionName}`
+        : `triada ${QUAL_PL[res.quality]} · ${res.inversionName}`;
     const card = document.createElement('div');
     card.className = 'card ex-card';
     card.innerHTML = `
@@ -2464,12 +2714,8 @@ const FretboardExplorer = (() => {
       </div>`;
     card.querySelector('.ex-strum').addEventListener('click', () =>
       Audio.playVoicing({ midis: res.midis }));
-    card.querySelector('.ex-add').addEventListener('click', () => {
-      const inp = $('#progtext');
-      inp.value = inp.value.trim() ? inp.value.trim() + '-' + res.roman : res.roman;
-      generate();
-      toast(`Dodano ${res.roman} · ${res.chord.name} do progresji`);
-    });
+    card.querySelector('.ex-add').addEventListener('click', () =>
+      addToProgression(res.roman, res.chord.name));
     out.appendChild(card);
   }
 
@@ -2488,9 +2734,11 @@ const state = {
   key: 'C', scale: 'minor', set: '321', inv: 'all',
   fmin: 0, fmax: 12,
   ctype: 'triad',             // typ akordu (Engine.CHORD_TYPES): triada / diada kwintowa / diada tercjowa
-  setBySize: { 3: '321', 2: '65' },   // ostatni zestaw strun per liczba głosów
+  setBySize: { 4: '4321', 3: '321', 2: '65' },   // ostatni zestaw strun per liczba głosów
   croot: 'C', cqual: 'min',   // zakładka Akord: jakość triady…
   dqual: 'p5',                // …i jakość diady (Engine.DYAD_QUALITIES)
+  squal: 'min7',              // …i septymowego (Engine.SEVENTH_QUALITIES)
+  hadSeventh: false,          // czy progresja miała już zapis z septymą
   selDegree: 0,
   pattern: 'whole',           // wzorzec rytmiczny odtwarzania
   melody: [],                 // sopran per akord: '1' | '3' | '5' | null
@@ -2504,8 +2752,9 @@ function tNames(v) { return Engine.TUNINGS[(v && v.tuning) || state.tuning].name
 // parser, diatonika i propozycje pracują na triadach, a `forType` zamienia je
 // na wybrany typ tuż przed generowaniem voicingów (stopień i zapis rzymski zostają)
 function chordSize() { return Engine.CHORD_TYPES[state.ctype].size; }
-function isDyad() { return chordSize() === 2; }
-function forType(chord) { return Engine.chordForType(chord, state.ctype); }
+function isDyad() { return !!Engine.CHORD_TYPES[state.ctype].family; }
+function hasOctave() { return !!Engine.CHORD_TYPES[state.ctype].octave; }
+function forType(chord) { return Engine.chordForType(chord, state.ctype, state.key, state.scale); }
 
 /* — diagram gryfu (SVG): 6 strun pionowo, okno 5 progów, bursztynowe kropki — */
 function diagramSVG(v) {
@@ -2580,7 +2829,10 @@ function voicingCard(v, title) {
 
 /* — zakładka Akord — */
 function renderChordTab() {
-  const ch = isDyad() ? Engine.buildDyad(state.croot, state.dqual) : Engine.buildChord(state.croot, state.cqual);
+  const ch = hasOctave() ? Engine.withOctave(Engine.buildDyad(state.croot, state.dqual))
+    : isDyad() ? Engine.buildDyad(state.croot, state.dqual)
+    : chordSize() === 4 ? Engine.buildSeventh(state.croot, state.squal)
+    : Engine.buildChord(state.croot, state.cqual);
   const box = $('#chord-cards');
   box.innerHTML = '';
   const vs = Engine.voicingsForChord(ch, state.set, opts());
@@ -2598,12 +2850,7 @@ function renderDiatonics() {
     b.className = 'deg' + (i === state.selDegree ? ' sel' : '');
     b.innerHTML = `<div class="roman">${c.roman}</div><div class="nm">${c.name}</div><div class="ns">${c.names.join(' ')}</div>`;
     b.addEventListener('click', () => { state.selDegree = i; renderDiatonics(); });
-    b.addEventListener('dblclick', () => {
-      const inp = $('#progtext');
-      inp.value = inp.value.trim() ? inp.value.trim() + '-' + c.roman : c.roman;
-      updateSuggestions();
-      toast(`Dodano ${c.roman} do progresji`);
-    });
+    b.addEventListener('dblclick', () => addToProgression(c.roman, c.name));
     box.appendChild(b);
   });
   const cards = $('#dia-cards');
@@ -2612,12 +2859,7 @@ function renderDiatonics() {
   const addBtn = document.createElement('button');
   addBtn.type = 'button'; addBtn.id = 'm-dia-add'; addBtn.className = 'm-only m-btn';
   addBtn.textContent = `+ ${sel.name} do progresji`;
-  addBtn.addEventListener('click', () => {
-    const inp = $('#progtext');
-    inp.value = inp.value.trim() ? inp.value.trim() + '-' + sel.roman : sel.roman;
-    generate();
-    toast(`Dodano ${sel.roman} · ${sel.name}`);
-  });
+  addBtn.addEventListener('click', () => addToProgression(sel.roman, sel.name));
   const old = $('#m-dia-add'); if (old) old.remove();
   cards.before(addBtn);
   Engine.voicingsForChord(sel, state.set, opts()).forEach((v) => cards.appendChild(voicingCard(v, sel.name)));
@@ -2627,6 +2869,7 @@ function renderDiatonics() {
 function generate() {
   buildPlan();
   Mobile.sync();
+  WhatIfUI.refresh();
   saveLater();
 }
 function buildPlan() {
@@ -2634,10 +2877,11 @@ function buildPlan() {
   out.innerHTML = '';
   const parsed = Engine.parseProgression($('#progtext').value, state.key);
   if (!parsed.ok) { out.innerHTML = `<p class="error">${parsed.error}</p>`; state.plan = null; $('#melody-row').hidden = true; FretboardView.clear(); if (stageOn) stageInfoReset(); updateSuggestions(); return; }
-  const chords = parsed.chords.map(forType);           // triady → wybrany typ (np. power chordy)
+  followSevenths(parsed.chords);
+  const chords = parsed.chords.map(forType);           // wybrany typ (np. septymy, power chordy)
   renderMelody(chords);
   const melody = state.melody.slice(0, chords.length);
-  const plan = Engine.planProgression(chords, state.set, Object.assign(opts(), { melody }));
+  const plan = Engine.planProgression(chords, state.set, Object.assign(opts(), { melody, loop: true }));
   if (!plan.ok) {
     out.innerHTML = `<p class="error">Brak voicingów dla akordu <b>${plan.chord.name}</b> (stopień ${chords[plan.failedIndex].roman}) w progach ${state.fmin}–${state.fmax}. Poszerz zakres progów${melody.some(Boolean) ? ', ustaw przewroty na „wszystkie” albo zmień melodię' : ''}.</p>`;
     state.plan = null; FretboardView.clear(); if (stageOn) stageInfoReset(); updateSuggestions(); return;
@@ -2664,7 +2908,7 @@ function buildPlan() {
   out.appendChild(flow);
   const cost = document.createElement('p');
   cost.className = 'cost';
-  cost.textContent = `Łączny koszt prowadzenia głosów: ${plan.totalCost.toFixed(1)} (suma ruchów progów + kara za skoki pozycji).`;
+  cost.textContent = `Łączny koszt prowadzenia głosów: ${plan.totalCost.toFixed(1)} (suma ruchów progów + kara za skoki pozycji), powrót na początek: ${plan.loopCost.toFixed(1)}.`;
   out.appendChild(cost);
 
   const pre = document.createElement('pre');
@@ -2674,12 +2918,24 @@ function buildPlan() {
   updateSuggestions();
 }
 
+// pierwszy zapis z septymą (V7, preset jazzowy) przełącza triady na septymowe;
+// ręczny powrót do triad zostaje, dopóki septymy nie pojawią się na nowo
+function followSevenths(chords) {
+  const has = chords.some((c) => c.pcs.length === 4);
+  const fresh = has && !state.hadSeventh;
+  state.hadSeventh = has;
+  if (!fresh || state.ctype !== 'triad') return;
+  state.ctype = 'seventh';
+  $('#ctype').value = state.ctype;
+  applyChordType(); renderChordTab(); renderDiatonics(); FretboardExplorer.rebuild(); ctlSummary();
+}
+
 /* — melodia na górze: po jednym wyborze sopranu na akord — */
 function renderMelody(chords) {
   const row = $('#melody-row');
   row.hidden = false;
   row.innerHTML = '';
-  const labels = { 1: 'pryma', 3: 'tercja', 5: 'kwinta' };
+  const labels = { 1: 'pryma', 3: 'tercja', 5: 'kwinta', 7: 'septyma' };
   let active = false;
   chords.forEach((ch, i) => {
     const box = document.createElement('div');
@@ -2687,7 +2943,7 @@ function renderMelody(chords) {
     const sel = document.createElement('select');
     sel.id = 'mel-' + i;
     const items = [['', 'dowolnie']];
-    for (const t of ['1', '3', '5']) {
+    for (const t of ['1', '3', '5', '7']) {
       const pc = Engine.memberPc(ch, t);
       if (pc !== null) items.push([t, `${ch.names[ch.pcs.indexOf(pc)]} (${labels[t]})`]);
     }
@@ -2758,12 +3014,7 @@ function suggestionChip(s) {
   add.className = 'schip-add';
   add.innerHTML = `<code>${s.roman}</code> · <b>${name}</b>`;
   add.setAttribute('aria-label', `Dopisz ${s.roman} (${name}) do progresji`);
-  add.addEventListener('click', () => {
-    const inp = $('#progtext');
-    inp.value = inp.value.trim() ? inp.value.trim() + '-' + s.roman : s.roman;
-    generate();
-    toast(`Dodano ${s.roman} · ${name}`);
-  });
+  add.addEventListener('click', () => addToProgression(s.roman, name));
   const play = document.createElement('button');
   play.className = 'schip-play';
   play.textContent = '▶';
@@ -2781,7 +3032,7 @@ function previewSuggestion(s, btn) {
     toast(`Brak voicingów dla ${target.name} w progach ${state.fmin}–${state.fmax}`);
     return;
   }
-  Audio.stop(); FretboardView.halt();
+  Audio.stop(); FretboardView.halt(); WhatIfUI.quiet();
   document.querySelectorAll('.schip-play.lit').forEach((b) => b.classList.remove('lit'));
   btn.classList.add('lit');
   const unlit = () => btn.classList.remove('lit');
@@ -2811,7 +3062,7 @@ function startPlayback(loop) {
   if (!state.plan) generate();
   if (!state.plan) return;
   lastLoop = loop;
-  Audio.stop();
+  Audio.stop(); WhatIfUI.quiet();
   $('#stop').disabled = false; $('#play').disabled = true; $('#practice').disabled = true;
   FretboardView.arm({ bpm: Number($('#bpm').value), loop, pattern: state.pattern });
   Audio.playProgression(state.plan.voicings, {
@@ -2822,10 +3073,54 @@ function startPlayback(loop) {
   }, { onChord: highlight, onEnd: transportIdle, onStart: (t0) => FretboardView.start(t0) });
 }
 
-function toast(msg) {
+let toastTimer = 0;
+function toast(msg, action) {
   const t = $('#toast');
-  t.textContent = msg; t.classList.add('show');
-  setTimeout(() => t.classList.remove('show'), 1600);
+  t.textContent = '';
+  t.classList.toggle('act', !!action);
+  const text = document.createElement('span');
+  text.append(...[].concat(msg));
+  t.append(text);
+  if (action) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.textContent = action.label;
+    b.addEventListener('click', () => { t.classList.remove('show'); action.run(); });
+    t.append(b);
+  }
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), action ? 5000 : 1600);
+}
+
+// Dopisuje akord na koniec progresji i pokazuje, gdzie wylądował.
+function addToProgression(roman, name) {
+  const inp = $('#progtext');
+  inp.value = inp.value.trim() ? inp.value.trim() + '-' + roman : roman;
+  generate();
+  const list = inp.value.split(/[\s,|–—-]+/).filter(Boolean);
+  const last = list.length - 1;
+  if ($('#pane-prog').classList.contains('active')) {
+    toast(`Dodano ${roman} · ${name} na końcu progresji`);
+    flashChords([last]);
+    return;
+  }
+  const added = document.createElement('u');
+  added.textContent = list[last];
+  const before = list.slice(Math.max(0, last - 4), last);
+  const lead = (last > 4 ? '… – ' : '') + before.join(' – ') + (before.length ? ' – ' : '');
+  toast(['Progresja: ' + lead, added], {
+    label: 'Pokaż',
+    run: () => { showPane('pane-prog'); flashChords([last]); }
+  });
+}
+
+function flashChords(indexes, block = 'nearest') {
+  const strip = $('#m-strip').offsetParent;            // telefon: kafle; komputer: karty chwytów
+  const found = indexes.map((i) => $(strip ? `#m-strip .m-chord[data-i="${i}"]` : `#prog-out .flow [data-idx="${i}"]`)).filter(Boolean);
+  for (const el of found) {
+    el.classList.remove('just-added'); void el.offsetWidth; el.classList.add('just-added');
+  }
+  if (found[0]) found[0].scrollIntoView({ block, inline: 'nearest' });
 }
 
 function showPane(id) {
@@ -2927,8 +3222,8 @@ function applySharedState() {
     if (dec.prog === 'I-V-vi-IV') delete dec.prog;          // dawna progresja przykładowa
   }
   if (dec.tuning) state.tuning = dec.tuning;
-  if (dec.key && KEYS.indexOf(dec.key) >= 0) state.key = dec.key;   // tylko tonacje z selecta
   if (dec.scale) state.scale = dec.scale;
+  if (dec.key) state.key = Engine.keyForScale(dec.key, state.scale) || state.key;   // tylko tonacje z selecta
   if (dec.ctype) { state.ctype = dec.ctype; state.dqual = defaultDyadQuality(); }
   if (dec.set) state.set = dec.set;
   if (dec.inv) state.inv = dec.inv;
@@ -2937,6 +3232,183 @@ function applySharedState() {
   if (dec.fmin !== undefined) { state.fmin = dec.fmin; state.fmax = dec.fmax; }
   return dec;
 }
+
+/* === whatif-ui — „Co jeśli?”: wersje własnej progresji do odsłuchu i porównania ===
+   Zapytanie i sprawdzanie odpowiedzi: whatif.js. */
+// pośrednik z kluczem OpenRouter (supabase/README.md)
+const WHATIF_PROXY = 'https://ewaskjaophjtikbrcexd.supabase.co/functions/v1/whatif';
+const WHATIF_PROXY_KEY = 'sb_publishable_Sxh6rZFMOVCjFLA9rLVISg_MaJF2bsE';   // jawny z założenia
+const WhatIfUI = (() => {
+  let base = null, variations = [], previous = null, busy = false, lit = null;
+  const make = (tag, cls, text) => {
+    const e = document.createElement(tag);
+    if (tag === 'button') e.type = 'button';
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;      // tekst z modelu nigdy jako HTML
+    return e;
+  };
+  const tokens = () => $('#progtext').value.split(/[\s,|–—-]+/).filter(Boolean);
+  const current = () => ({ progression: tokens(), melody: tokens().map((_, i) => state.melody[i] || null) });
+
+  function status(text) { $('#wi-status').textContent = text || ''; $('#wi-status').hidden = !text; }
+
+  // chwyty dla wersji; gdy melodii nie da się zagrać w filtrach, plan bez niej
+  function planFor(v) {
+    const parsed = Engine.parseProgression(v.progression.join('-'), state.key);
+    if (!parsed.ok) return null;
+    const chords = parsed.chords.map(forType);
+    for (const melody of [v.melody, []]) {
+      const plan = Engine.planProgression(chords, state.set, Object.assign(opts(), { melody, loop: true }));
+      if (plan.ok) return { chords, voicings: plan.voicings, melody };
+    }
+    return null;
+  }
+
+  function quiet() {
+    if (lit) { lit.classList.remove('lit'); lit.textContent = '▶ Posłuchaj'; lit = null; }
+  }
+
+  function listenButton(plan) {
+    const b = make('button', 'btn', '▶ Posłuchaj');
+    b.addEventListener('click', () => {
+      const again = lit === b;
+      Audio.stop(); transportIdle(); FretboardView.halt(); quiet();
+      if (again) return;
+      lit = b; b.classList.add('lit'); b.textContent = '■ Stop';
+      Audio.playProgression(plan.voicings,
+        { bpm: Number($('#bpm').value), beatsPerChord: 2, metronome: false, countIn: false, loop: false },
+        { onChord() {}, onEnd: quiet, onStart() {} });
+    });
+    return b;
+  }
+
+  function card(title, why, plan, cls) {
+    const c = make('article', 'wi-card' + (cls ? ' ' + cls : ''));
+    c.appendChild(make('h3', '', title));
+    const row = make('div', 'wi-chords');
+    plan.chords.forEach((ch, i) => {
+      const box = make('span');
+      const top = plan.voicings[i].noteNames[plan.voicings[i].noteNames.length - 1];
+      box.append(make('b', '', ch.name), make('i', '', `${ch.roman} · góra ${top}`));
+      row.appendChild(box);
+    });
+    c.appendChild(row);
+    if (why) c.appendChild(make('p', '', why));
+    const actions = make('div', 'wi-actions');
+    actions.appendChild(listenButton(plan));
+    c.appendChild(actions);
+    return { el: c, actions };
+  }
+
+  // ustawia progresję, przewija do progresji i podświetla to, co się zmieniło
+  function apply(next, message) {
+    const before = current();
+    Audio.stop(); transportIdle(); quiet();
+    $('#progtext').value = next.progression.join('-');
+    state.melody = next.melody.slice();
+    generate();
+    // podświetlamy podmienione i dopisane akordy; gdy te są te same, to zmieniony górny głos
+    const all = next.progression.map((_, i) => i);
+    let changed = all.filter((i) => next.progression[i] !== before.progression[i]);
+    if (!changed.length) changed = all.filter((i) => (next.melody[i] || null) !== (before.melody[i] || null));
+    toast(message + (changed.length ? ' – zmiany podświetlone' : ''));
+    flashChords(changed.length ? changed : [next.progression.length - 1], 'center');
+  }
+
+  function refresh() {
+    const list = $('#wi-list');
+    quiet();
+    list.innerHTML = '';
+    if (!base) return;
+    const own = planFor(base);
+    if (own) {
+      const mine = card('Twoja wersja', '', own, 'mine');
+      if (previous) {
+        const back = make('button', 'btn', '↩ Cofnij dopisanie');
+        back.addEventListener('click', () => { const p = previous; previous = null; apply(p, 'Cofnięto dopisanie'); });
+        mine.actions.appendChild(back);
+      }
+      list.appendChild(mine.el);
+    }
+    for (const v of variations) {
+      const plan = planFor(v);
+      if (!plan) continue;
+      const c = card(v.title, v.why, plan);
+      const use = make('button', 'btn primary', 'Dopisz do progresji');
+      use.addEventListener('click', () => {
+        const now = current();
+        previous = previous || now;
+        // bridge zaczyna się od Twoich akordów – dopisujemy wtedy tylko to, co po nich
+        const n = base.progression.length;
+        const from = v.progression.length > n && base.progression.every((d, i) => v.progression[i] === d) ? n : 0;
+        const tail = v.progression.slice(from);
+        apply({
+          progression: now.progression.concat(tail),
+          melody: now.melody.concat(tail.map((_, i) => (plan.melody.length && v.melody[from + i]) || null)),
+        }, 'Dopisano na końcu');
+      });
+      c.actions.appendChild(use);
+      list.appendChild(c.el);
+    }
+  }
+
+  async function call(input) {
+    const res = await fetch(WHATIF_PROXY, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', apikey: WHATIF_PROXY_KEY },
+      body: JSON.stringify(input),
+      signal: AbortSignal.timeout ? AbortSignal.timeout(60000) : undefined,
+    });
+    if (res.status === 503) throw new Error('„Co jeśli?” nie jest jeszcze włączone.');
+    if (res.status === 429) throw new Error('Limit zapytań wyczerpany. Spróbuj później.');
+    const body = await res.json().catch(() => null);
+    if (!res.ok) throw new Error('Nie udało się zapytać modelu (błąd ' + res.status + ').');
+    return body;
+  }
+
+  async function ask(direction) {
+    if (busy) return;
+    const now = current();
+    // model i pośrednik znają tylko triady: septymy wysyłamy bez septymy
+    const progression = now.progression.map((d) => {
+      const c = Engine.parseDegree(d, state.key);
+      return c && c.pcs.length === 4 ? Engine.toTriad(c).roman : d;
+    });
+    // pośrednik zna tylko dur i moll: skale modalne wysyłamy jako najbliższy tryb
+    const scale = { dorian: 'minor', phrygian: 'minor', mixolydian: 'major' }[state.scale] || state.scale;
+    const checked = WhatIf.validateInput({ key: state.key, scale, direction, progression, melody: now.melody });
+    if (!checked.ok) { status(checked.error); return; }
+    busy = true;
+    document.querySelectorAll('#wi-dirs button').forEach((b) => { b.disabled = true; });
+    status('Szukam trzech wersji…');
+    try {
+      const reply = WhatIf.readReply(await call(checked.value));
+      if (!reply.ok) throw new Error(reply.error);
+      const found = WhatIf.cleanVariations(reply.variations, checked.value).filter(planFor);
+      if (!found.length) throw new Error('Żadna propozycja nie nadaje się do zagrania. Spróbuj jeszcze raz.');
+      base = { progression: checked.value.progression, melody: checked.value.melody };
+      variations = found; previous = null;
+      status('');
+      refresh();
+    } catch (e) {
+      const network = e.name === 'TypeError' || e.name === 'TimeoutError' || e.name === 'AbortError';
+      status(network ? 'Brak połączenia z modelem. Spróbuj jeszcze raz.' : e.message);
+    } finally {
+      busy = false;
+      document.querySelectorAll('#wi-dirs button').forEach((b) => { b.disabled = false; });
+    }
+  }
+
+  function init() {
+    for (const [id, d] of Object.entries(WhatIf.DIRECTIONS)) {
+      const b = make('button', 'chip', d.label);
+      b.addEventListener('click', () => ask(id));
+      $('#wi-dirs').appendChild(b);
+    }
+  }
+
+  return { init, refresh, quiet };
+})();
 
 /* === mobile.js — układ telefonu dla Progresji ===
    Kafle akordów są edytorem: piszą do tego samego pola #progtext i state.melody,
@@ -3027,7 +3499,7 @@ const Mobile = (() => {
     const sop = make('div', 'm-row');
     const cur = Engine.memberPc(c, state.melody[i]) === null ? '' : state.melody[i];
     const items = [['', 'dowolny']];
-    for (const t of ['1', '3', '5']) {
+    for (const t of ['1', '3', '5', '7']) {
       const pc = Engine.memberPc(c, t);
       if (pc !== null) items.push([t, c.names[c.pcs.indexOf(pc)]]);
     }
@@ -3291,25 +3763,32 @@ function applyChordType() {
   if (!cur || cur.length !== size) state.set = state.setBySize[size];
   state.setBySize[size] = state.set;
   fillSelect($('#set'), setLabels(), state.set);
-  const invOk = Object.keys(Engine.inversionsFor(size));
+  const invOk = Object.keys(hasOctave() ? Engine.OCTAVE_INVERSIONS : Engine.inversionsFor(size));
   $('#inv').querySelectorAll('option').forEach((o) => {
     const off = o.value !== 'all' && invOk.indexOf(o.value) < 0;
     o.hidden = off; o.disabled = off;
   });
   if (state.inv !== 'all' && invOk.indexOf(state.inv) < 0) state.inv = 'all';
   $('#inv').value = state.inv;
-  if (isDyad()) {
-    fillSelect($('#cqual'), Object.entries(Engine.DYAD_QUALITIES).map(([k, q]) => [k, q.label]), state.dqual);
+  if (size === 4) {
+    fillSelect($('#cqual'), Object.entries(Engine.SEVENTH_QUALITIES).map(([k, q]) => [k, q.label]), state.squal);
+  } else if (isDyad()) {
+    fillSelect($('#cqual'), Object.entries(Engine.DYAD_QUALITIES).filter(([, q]) => !hasOctave() || q.step === 4).map(([k, q]) => [k, q.label]), state.dqual);
   } else {
     fillSelect($('#cqual'), TRIAD_QUAL, state.cqual);
   }
+}
+// lista tonacji zależy od skali (dur / moll)
+function fillKeys() {
+  state.key = Engine.keyForScale(state.key, state.scale);
+  fillSelect($('#key'), Engine.keysFor(state.scale).map((k) => [k, k]), state.key);
 }
 function init() {
   const lastPane = location.hash ? null : stored().pane;
   const shared = applySharedState();                   // stan z linka NAD domyślnymi (zwalidowany)
   fillSelect($('#tuning'), Object.entries(Engine.TUNINGS).map(([k, t]) => [k, t.label]), state.tuning);
   fillSelect($('#ctype'), Object.entries(Engine.CHORD_TYPES).map(([k, t]) => [k, t.label]), state.ctype);
-  fillSelect($('#key'), KEYS.map((k) => [k, k]), state.key);
+  fillKeys();
   fillSelect($('#scale'), Object.keys(Engine.SCALE_STEPS).map((k) => [k, Engine.scaleLabel(k)]), state.scale);
   fillSelect($('#croot'), KEYS.map((k) => [k, k]), state.croot);
   fillSelect($('#pattern'), Object.entries(Engine.PATTERNS).map(([k, p]) => [k, p.label]), state.pattern);
@@ -3343,14 +3822,22 @@ function init() {
     applyChordType();
     rerender();
   });
-  $('#scale').addEventListener('change', (e) => { state.scale = e.target.value; renderDiatonics(); FretboardExplorer.rebuild(); updateSuggestions(); });
+  $('#scale').addEventListener('change', (e) => {
+    state.scale = e.target.value;
+    const prev = state.key;
+    fillKeys();                                        // Db-dur → C#-moll i z powrotem
+    if (state.key !== prev) { rerender(); return; }    // nowa pisownia dźwięków
+    renderDiatonics(); FretboardExplorer.rebuild(); updateSuggestions();
+  });
   $('#set').addEventListener('change', (e) => { state.set = e.target.value; state.setBySize[chordSize()] = state.set; rerender(); });
   $('#inv').addEventListener('change', (e) => { state.inv = e.target.value; rerender(); });
   $('#fmin').addEventListener('change', (e) => { state.fmin = Math.max(0, Number(e.target.value) || 0); rerender(); });
   $('#fmax').addEventListener('change', (e) => { state.fmax = Math.max(state.fmin, Number(e.target.value) || 12); rerender(); });
   $('#croot').addEventListener('change', (e) => { state.croot = e.target.value; renderChordTab(); });
   $('#cqual').addEventListener('change', (e) => {
-    if (isDyad()) state.dqual = e.target.value; else state.cqual = e.target.value;
+    if (isDyad()) state.dqual = e.target.value;
+    else if (chordSize() === 4) state.squal = e.target.value;
+    else state.cqual = e.target.value;
     renderChordTab();
   });
 
@@ -3394,6 +3881,7 @@ function init() {
 
   $('#ctl-toggle').addEventListener('click', toggleControls);
   Mobile.init();
+  WhatIfUI.init();
   if (lastPane) showPane(lastPane);
   ['change', 'click'].forEach((t) => document.addEventListener(t, saveLater));
   window.addEventListener('pagehide', save);

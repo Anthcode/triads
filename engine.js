@@ -14,6 +14,9 @@
     minor:    [0, 2, 3, 5, 7, 8, 10],
     harmonic: [0, 2, 3, 5, 7, 8, 11],
     melodic:  [0, 2, 3, 5, 7, 9, 11],
+    dorian:     [0, 2, 3, 5, 7, 9, 10],
+    phrygian:   [0, 1, 3, 5, 7, 8, 10],
+    mixolydian: [0, 2, 4, 5, 7, 9, 10],
   };
   const MAJOR_STEPS = SCALE_STEPS.major;
 
@@ -22,6 +25,9 @@
     minor:    'molowa naturalna',
     harmonic: 'molowa harmoniczna',
     melodic:  'molowa melodyczna (wznosząca)',
+    dorian:     'dorycka',
+    phrygian:   'frygijska',
+    mixolydian: 'miksolidyjska',
   };
   function scaleLabel(key) { return SCALE_LABEL[key] || key; }
 
@@ -42,13 +48,27 @@
     M3: { intervals: [0, 4], step: 2, suffix: '(no5)',  label: 'tercja wielka' },
     m3: { intervals: [0, 3], step: 2, suffix: 'm(no5)', label: 'tercja mała' },
   };
-  // typ akordu sterujący całą aplikacją: triada albo diada danej rodziny;
+  /* — septymowe (czterodźwięki): triada + septyma (litera o 6 kroków dalej) — */
+  const SEVENTH_QUALITIES = {
+    maj7:  { intervals: [0, 4, 7, 11], triad: 'maj', suffix: 'maj7',    roman: 'maj7',  label: 'durowy z septymą wielką (maj7)' },
+    dom7:  { intervals: [0, 4, 7, 10], triad: 'maj', suffix: '7',       roman: '7',     label: 'dominantowy (7)' },
+    min7:  { intervals: [0, 3, 7, 10], triad: 'min', suffix: 'm7',      roman: '7',     label: 'molowy z septymą małą (m7)' },
+    mmaj7: { intervals: [0, 3, 7, 11], triad: 'min', suffix: 'm(maj7)', roman: 'maj7',  label: 'molowy z septymą wielką' },
+    m7b5:  { intervals: [0, 3, 6, 10], triad: 'dim', suffix: 'm7♭5',    roman: 'ø7',    label: 'półzmniejszony (m7♭5)' },
+    dim7:  { intervals: [0, 3, 6, 9],  triad: 'dim', suffix: '°7',      roman: '°7',    label: 'zmniejszony (°7)' },
+    augmaj7: { intervals: [0, 4, 8, 11], triad: 'aug', suffix: 'maj7♯5', roman: '+maj7', label: 'zwiększony z septymą wielką' },
+    aug7:  { intervals: [0, 4, 8, 10], triad: 'aug', suffix: '7♯5',     roman: '+7',    label: 'zwiększony z septymą małą' },
+  };
+
+  // typ akordu sterujący całą aplikacją: triada, septymowy albo diada danej rodziny;
   // `size` = liczba głosów (dobór zestawów strun i przewrotów), `family` = który
   // składnik triady zostaje obok prymy ('fifth' → power chord, 'third' → tercja)
   const CHORD_TYPES = {
     triad: { label: 'triada (3 dźwięki)',            size: 3, family: null },
+    seventh: { label: 'septymowy (4 dźwięki)',   size: 4, family: null },
     dyad5: { label: 'diada — kwinty (power chords)',  size: 2, family: 'fifth' },
     dyad3: { label: 'diada — tercje',                 size: 2, family: 'third' },
+    power8: { label: 'power chord z oktawą (3 struny)', size: 3, family: 'fifth', octave: true },
   };
 
   const mod12 = (n) => ((n % 12) + 12) % 12;
@@ -82,6 +102,18 @@
     if (m[3]) alt = m[3].length;
     if (m[4]) alt = -m[4].length;
     return { pc: mod12(NAT_PC[letter] + alt), letter, alt };
+  }
+
+  // tonacje do wyboru: w moll cis i gis (4 i 5 krzyżyków) zamiast des i as
+  const MAJOR_KEYS = ['C', 'G', 'D', 'A', 'E', 'B', 'F#', 'Db', 'Ab', 'Eb', 'Bb', 'F'];
+  const MINOR_KEYS = ['C', 'G', 'D', 'A', 'E', 'B', 'F#', 'C#', 'G#', 'Eb', 'Bb', 'F'];
+  const keysFor = (scaleKey) => (scaleMode(scaleKey) === 'major' ? MAJOR_KEYS : MINOR_KEYS).slice();
+
+  // ta sama tonika w pisowni właściwej dla skali (Db-moll → C#-moll); null = nieznana
+  function keyForScale(key, scaleKey) {
+    const t = parseNote(String(key));
+    if (!t) return null;
+    return keysFor(scaleKey).find((k) => parseNote(k).pc === t.pc) || null;
   }
 
   // litery + nazwy nut skali (kolejne litery od toniki, znak dobrany do pc)
@@ -135,6 +167,53 @@
     };
   }
 
+  function buildSeventh(rootName, quality) {
+    const r = parseNote(rootName);
+    const q = SEVENTH_QUALITIES[quality];
+    if (!r || !q) return null;
+    const li = LETTERS.indexOf(r.letter);
+    const pcs = q.intervals.map((st) => mod12(r.pc + st));
+    const names = pcs.map((pc, i) => spellPc(pc, LETTERS[(li + 2 * i) % 7]));
+    return {
+      kind: 'seventh', rootPc: r.pc, rootName: names[0], quality,
+      pcs, names, name: names[0] + q.suffix,
+    };
+  }
+
+  // triada, na której stoi akord septymowy (inne akordy bez zmian)
+  function toTriad(chord) {
+    if (!chord || !Array.isArray(chord.pcs) || chord.pcs.length !== 4) return chord;
+    const t = buildChord(chord.rootName, SEVENTH_QUALITIES[chord.quality].triad);
+    if (chord.degree !== undefined) t.degree = chord.degree;
+    if (chord.roman !== undefined) t.roman = chord.roman.replace(/(ø7?|°7|maj7|M7|7)$/, (m) => (m[0] === 'ø' || m[0] === '°' ? '°' : ''));
+    return t;
+  }
+
+  const SEVENTH_DEFAULT = { maj: 'dom7', min: 'min7', dim: 'dim7', aug: 'aug7' };
+
+  // septyma dla zwykłej triady: z wybranej skali, a dla zapożyczeń z dur / moll
+  // naturalnej / harmonicznej (np. iv w C-dur → Fm7, bVI → A♭maj7)
+  function seventhFor(chord, tonicName, scaleKey = 'major') {
+    if (!chord || !Array.isArray(chord.pcs)) return null;
+    if (chord.pcs.length === 4) return chord;
+    if (chord.pcs.length !== 3) return null;
+    let found = null;
+    for (const sc of [scaleKey, 'major', 'minor', 'harmonic']) {
+      const scale = tonicName && spellScale(tonicName, sc);
+      if (!scale) continue;
+      const d = scale.findIndex((n) => n.pc === chord.rootPc);
+      if (d < 0 || [2, 4].some((k, i) => scale[(d + k) % 7].pc !== chord.pcs[i + 1])) continue;
+      const iv = mod12(scale[(d + 6) % 7].pc - chord.rootPc);
+      found = Object.keys(SEVENTH_QUALITIES).find((key) => SEVENTH_QUALITIES[key].triad === chord.quality
+        && SEVENTH_QUALITIES[key].intervals[3] === iv);
+      if (found) break;
+    }
+    const s = buildSeventh(chord.rootName, found || SEVENTH_DEFAULT[chord.quality]);
+    if (chord.degree !== undefined) s.degree = chord.degree;
+    if (chord.roman !== undefined) s.roman = chord.roman.replace(/[°+]$/, '') + SEVENTH_QUALITIES[s.quality].roman;
+    return s;
+  }
+
   // jakość diady z interwału (półtony) w danej rodzinie; null = poza katalogiem
   function dyadQualityFrom(semis, family) {
     const step = family === 'third' ? 2 : 4;
@@ -162,11 +241,20 @@
     return d;
   }
 
+  // diada grana na trzech strunach: dźwięk z basu powtórzony oktawę wyżej
+  // (C5 → C‑G‑C). Składniki akordu się nie zmieniają, zmienia się tylko chwyt.
+  function withOctave(dyad) {
+    return dyad && Object.assign({}, dyad, { octave: true });
+  }
+
   // akord w postaci wybranego typu (CHORD_TYPES): triada bez zmian, diada z triady
-  function chordForType(chord, type = 'triad') {
+  function chordForType(chord, type = 'triad', tonicName, scaleKey) {
     const t = CHORD_TYPES[type];
-    if (!t || !t.family) return chord;
-    return triadToDyad(chord, t.family);
+    if (!t) return chord;
+    if (t.size === 4) return seventhFor(chord, tonicName, scaleKey);
+    if (!t.family) return toTriad(chord);
+    const dyad = triadToDyad(toTriad(chord), t.family);
+    return t.octave ? withOctave(dyad) : dyad;
   }
 
   /* — diatonika: triada na stopniu d = co druga nuta skali; jakość z realnych interwałów — */
@@ -201,7 +289,7 @@
 
   function parseDegree(token, tonicName) {
     const t = parseNote(tonicName);
-    const m = /^([b♭]{1,2}|[#♯]{1,2})?(VII|VI|V|IV|III|II|I|vii|vi|v|iv|iii|ii|i)(°|o|dim|\+|aug)?$/.exec(token.trim());
+    const m = /^([b♭]{1,2}|[#♯]{1,2})?(VII|VI|V|IV|III|II|I|vii|vi|v|iv|iii|ii|i)(°|o|dim|\+|aug|ø)?(maj7|M7|7)?$/.exec(token.trim());
     if (!m || !t) return null;
     const alt = m[1] ? (/[#♯]/.test(m[1]) ? m[1].length : -m[1].length) : 0;
     const numeral = m[2];
@@ -210,9 +298,20 @@
     let quality = isUpper ? 'maj' : 'min';
     if (m[3] === '°' || m[3] === 'o' || m[3] === 'dim') quality = 'dim';
     if (m[3] === '+' || m[3] === 'aug') quality = 'aug';
+    // septyma: V7 (dominantowy), Imaj7, ii7, viiø7, vii°7, imaj7 (molowy z wielką)
+    const major7 = m[4] === 'maj7' || m[4] === 'M7';
+    let seventh = null;
+    if (m[3] === 'ø') { if (major7) return null; seventh = 'm7b5'; quality = 'dim'; }
+    else if (m[4]) {
+      seventh = quality === 'maj' ? (major7 ? 'maj7' : 'dom7')
+        : quality === 'min' ? (major7 ? 'mmaj7' : 'min7')
+        : quality === 'aug' ? (major7 ? 'augmaj7' : 'aug7')
+        : (major7 ? null : 'dim7');
+      if (!seventh) return null;
+    }
     const pc = mod12(t.pc + MAJOR_STEPS[idx] + alt);
     const letter = LETTERS[(LETTERS.indexOf(t.letter) + idx) % 7];
-    const chord = buildChord(spellPc(pc, letter), quality);
+    const chord = seventh ? buildSeventh(spellPc(pc, letter), seventh) : buildChord(spellPc(pc, letter), quality);
     if (!chord) return null;
     chord.roman = token.trim();
     chord.degree = idx + 1;
@@ -261,6 +360,8 @@
       'bVI':  { 'bVII': 4, 'V': 3, 'I': 2 },
       'bIII': { 'bVII': 3, 'bVI': 3, 'IV': 2 },
       'iv':   { 'I': 4, 'V': 2, 'bVII': 1 },
+      'v':    { 'IV': 4, 'I': 3, 'bVII': 2 },          // miksolidyjska
+      'iii°': { 'IV': 3, 'vi': 2 },
     },
     minor: {
       'i':    { 'iv': 5, 'bVII': 4, 'bVI': 4, 'V': 4, 'v': 3, 'bIII': 3, 'ii°': 2, 'bII': 2, 'vii°': 1 },
@@ -273,6 +374,12 @@
       'bVI':  { 'V': 6, 'bVII': 4, 'iv': 2, 'i': 2 },
       'bVII': { 'i': 4, 'bVI': 3, 'bIII': 2, 'iv': 2 },
       'vii°': { 'i': 6, 'V': 2 },
+      // akordy skali doryckiej i frygijskiej
+      'ii':   { 'i': 3, 'bIII': 2, 'IV': 1 },
+      'IV':   { 'i': 5, 'bVII': 3, 'bIII': 2 },
+      'vi°':  { 'bVII': 3, 'i': 2 },
+      'v°':   { 'bVI': 3, 'i': 2 },
+      'bvii': { 'i': 4, 'bVI': 2, 'bII': 2 },
     },
   };
   const SUGGEST_CANDIDATES = {
@@ -292,14 +399,15 @@
     'i-bVI-bVII-V', 'i-bVII-bVI-bVII', 'i-bII', 'i-bvii-bVI-bII',
   ];
 
-  // tryb dur/moll wnioskowany z pierwszego akordu progresji (i → moll)
-  function inferMode(chords) {
-    if (chords.length && chords[0].degree === 1) {
-      return chords[0].quality === 'min' ? 'minor' : 'major';
-    }
-    return 'major';
+  // tryb dur/moll z pierwszego akordu tonicznego progresji (i → moll, I → dur);
+  // bez toniki (np. bVI-bVII) decyduje wybrana skala
+  function inferMode(chords, tonicPc, scale) {
+    const tonic = chords.find((c) => c.rootPc === tonicPc && (c.quality === 'min' || c.quality === 'maj'));
+    if (tonic) return tonic.quality === 'min' ? 'minor' : 'major';
+    return scale && SCALE_STEPS[scale] ? scaleMode(scale) : 'major';
   }
-  const scaleMode = (sc) => (sc === 'major' ? 'major' : 'minor');
+  // tryb wg tercji skali: miksolidyjska jest durowa, dorycka i frygijska molowe
+  const scaleMode = (sc) => (sc === 'major' || sc === 'mixolydian' ? 'major' : 'minor');
 
   // bonus za kontynuację znanego wzorca: sufiks progresji (do 3 akordów)
   // dopasowany cyklicznie do korpusu; dłuższy kontekst → większy bonus
@@ -333,10 +441,10 @@
     const DIA_BONUS = 2, BORROW_PENALTY = 1;
     const t = parseNote(tonicName);
     if (!t || !Array.isArray(chords)) return [];
+    chords = chords.map(toTriad);                     // tabele i korpus są triadowe
     let m;
     if (mode === 'minor' || mode === 'major') m = mode;
-    else if (chords.length) m = inferMode(chords);
-    else m = scale && SCALE_STEPS[scale] ? scaleMode(scale) : 'major';
+    else m = inferMode(chords, t.pc, scale);
     const sc = scale && SCALE_STEPS[scale] && scaleMode(scale) === m ? scale : null;
     const dia = sc ? new Set(diatonicTriads(tonicName, sc).map((c) => c.roman)) : null;
     const table = NEXT_WEIGHTS[m];
@@ -396,6 +504,7 @@
   };
   const OPEN_MIDI = TUNINGS.standard.open;          // domyślny strój (zgodność wstecz)
   const STRING_SETS = {
+    '4321': [4, 3, 2, 1], '5432': [5, 4, 3, 2], '6543': [6, 5, 4, 3],   // septymy
     '321': [3, 2, 1], '432': [4, 3, 2], '543': [5, 4, 3], '654': [6, 5, 4],
     // diady: pary sąsiednie (power chordy, tercje) i z przeskokiem struny
     // (seksty / kwarty leżą wygodniej na 4‑2, 3‑1 niż na parach sąsiednich)
@@ -405,6 +514,7 @@
   // klucze zestawów dla liczby głosów, w kolejności do UI (klucze liczbowe
   // obiektu JS sortują się same, więc kolejność trzymamy jawnie)
   const STRING_SET_ORDER = {
+    4: ['4321', '5432', '6543'],
     3: ['321', '432', '543', '654'],
     2: ['21', '32', '43', '54', '65', '31', '42', '53', '64'],
   };
@@ -423,8 +533,12 @@
   /* === triad-generator.js === */
   const INVERSIONS = { root: [0, 1, 2], inv1: [1, 2, 0], inv2: [2, 0, 1] };
   const DYAD_INVERSIONS = { root: [0, 1], inv1: [1, 0] };   // diada ma jeden przewrót
-  const INVERSION_NAME = { root: 'pozycja zasadnicza', inv1: 'I przewrót', inv2: 'II przewrót' };
-  function inversionsFor(size) { return size === 2 ? DYAD_INVERSIONS : INVERSIONS; }
+  // septymy w układzie drop 2 (ciasne są na gitarze w większości niegrywalne):
+  // drugi głos od góry ciasnego akordu schodzi o oktawę; klucz = dźwięk w basie
+  const SEVENTH_INVERSIONS = { root: [0, 2, 3, 1], inv1: [1, 3, 0, 2], inv2: [2, 0, 1, 3], inv3: [3, 1, 2, 0] };
+  const INVERSION_NAME = { root: 'pozycja zasadnicza', inv1: 'I przewrót', inv2: 'II przewrót', inv3: 'III przewrót' };
+  const OCTAVE_INVERSIONS = { root: [0, 1, 0], inv1: [1, 0, 1] };
+  function inversionsFor(size) { return size === 2 ? DYAD_INVERSIONS : size === 4 ? SEVENTH_INVERSIONS : INVERSIONS; }
 
   // Generator N-głosowy (N = liczba składników akordu: 3 dla triady, 2 dla diady).
   // Zestaw strun musi mieć tyle strun, ile akord głosów — inaczej pusta lista,
@@ -434,10 +548,10 @@
     const set = STRING_SETS[setKey];
     const tun = TUNINGS[tuning];
     if (!set || !chord || !Array.isArray(chord.pcs) || !tun) return [];
-    const n = chord.pcs.length;
+    const n = chord.octave ? 3 : chord.pcs.length;   // liczba głosów
     if (set.length !== n) return [];
     const open = tun.open;
-    const table = inversionsFor(n);
+    const table = chord.octave ? OCTAVE_INVERSIONS : inversionsFor(n);
     const invs = inversionFilter === 'all' ? Object.keys(table)
       : (table[inversionFilter] ? [inversionFilter] : []);
     const out = [];
@@ -451,7 +565,13 @@
         if (i < n) { for (const f of perString[i]) { frets[i] = f; walk(i + 1); } return; }
         const midis = frets.map((f, k) => open[set[k]] + f);
         for (let k = 1; k < n; k++) if (!(midis[k - 1] < midis[k])) return;   // głosy rosnące
-        if (midis[n - 1] - midis[0] >= 12) return;                            // pozycja zamknięta
+        if (chord.octave) { if (midis[2] - midis[0] !== 12) return; }          // skrajne głosy w oktawie
+        else if (n < 4 && midis[n - 1] - midis[0] >= 12) return;              // pozycja zamknięta
+        if (n === 4) {                                  // drop 2: sąsiednie głosy bliżej niż oktawa
+          for (let k = 1; k < n; k++) if (midis[k] - midis[k - 1] >= 12) return;
+          const held = frets.filter((x) => x > 0);      // i chwyt w zasięgu dłoni
+          if (held.length && Math.max.apply(null, held) - Math.min.apply(null, held) > 5) return;
+        }
         const fr = frets.slice();
         out.push({
           inversion: inv, inversionName: INVERSION_NAME[inv],
@@ -468,14 +588,14 @@
   }
 
   /* — melodia na górze: który składnik akordu ma być w najwyższym głosie — */
-  const MELODY_TONES = ['1', '3', '5'];              // pryma, tercja, kwinta
+  const MELODY_TONES = ['1', '3', '5', '7'];         // pryma, tercja, kwinta, septyma
 
   // klasa wysokości składnika albo null, gdy akord go nie ma (power chord nie
   // ma tercji, diada tercjowa nie ma kwinty) — wtedy melodia nie ogranicza
   function memberPc(chord, tone) {
     const i = MELODY_TONES.indexOf(tone);
     if (i < 0 || !chord || !Array.isArray(chord.pcs)) return null;
-    if (chord.pcs.length === 3) return chord.pcs[i];
+    if (chord.pcs.length >= 3) return i < chord.pcs.length ? chord.pcs[i] : null;
     if (i === 0) return chord.pcs[0];
     const own = DYAD_QUALITIES[chord.quality].step === 4 ? 2 : 1;
     return i === own ? chord.pcs[1] : null;
@@ -522,32 +642,59 @@
     const stepCost = (a, b) => transitionCost(a, b)
       + (withMelody ? 0.5 * Math.max(0, Math.abs(top(a) - top(b)) - 4) : 0);
     const nodeCost = (v) => EPS * (v.position + (v.stringSet === setKey ? 0 : 1));
-    let cost = layers[0].map(nodeCost);
-    let back = [layers[0].map(() => -1)];
-    for (let i = 1; i < layers.length; i++) {
-      const next = []; const bk = [];
-      for (let j = 0; j < layers[i].length; j++) {
-        let best = Infinity, arg = -1;
-        for (let k = 0; k < layers[i - 1].length; k++) {
-          const c = cost[k] + stepCost(layers[i - 1][k], layers[i][j]);
-          if (c < best) { best = c; arg = k; }
+    // Viterbi od pierwszej warstwy `first`; `close` = koszt domknięcia pętli
+    const solve = (first, close) => {
+      let cost = first.map(nodeCost);
+      const back = [first.map(() => -1)];
+      const at = (i) => (i ? layers[i] : first);
+      for (let i = 1; i < layers.length; i++) {
+        const next = []; const bk = [];
+        for (let j = 0; j < layers[i].length; j++) {
+          let best = Infinity, arg = -1;
+          for (let k = 0; k < at(i - 1).length; k++) {
+            const c = cost[k] + stepCost(at(i - 1)[k], layers[i][j]);
+            if (c < best) { best = c; arg = k; }
+          }
+          next.push(best + nodeCost(layers[i][j]));
+          bk.push(arg);
         }
-        next.push(best + nodeCost(layers[i][j]));
-        bk.push(arg);
+        cost = next; back.push(bk);
       }
-      cost = next; back.push(bk);
-    }
-    let j = 0;
-    for (let k = 1; k < cost.length; k++) if (cost[k] < cost[j]) j = k;
-    const pick = [];
-    for (let i = layers.length - 1; i >= 0; i--) { pick.unshift(layers[i][j]); j = back[i][j]; }
+      const end = at(layers.length - 1);
+      const closed = cost.map((c, k) => c + close(end[k]));
+      let j = 0;
+      for (let k = 1; k < closed.length; k++) if (closed[k] < closed[j]) j = k;
+      const path = [];
+      const total = closed[j];
+      for (let i = layers.length - 1; i >= 0; i--) { path.unshift(at(i)[j]); j = back[i][j]; }
+      return { total, path };
+    };
+    // opts.loop: progresja wraca na początek, więc liczy się też ten ruch —
+    // sprawdzamy każdy chwyt startowy osobno
+    let pick;
+    if (opts.loop && layers.length > 1) {
+      let best = null;
+      for (const s of layers[0]) {
+        const r = solve([s], (v) => stepCost(v, s));
+        if (!best || r.total < best.total) best = r;
+      }
+      pick = best.path;
+    } else pick = solve(layers[0], () => 0).path;
     let total = 0;
     for (let i = 1; i < pick.length; i++) total += transitionCost(pick[i - 1], pick[i]);
-    return { ok: true, voicings: pick, totalCost: total };
+    const loopCost = pick.length > 1 ? transitionCost(pick[pick.length - 1], pick[0]) : 0;
+    return { ok: true, voicings: pick, totalCost: total, loopCost };
   }
 
   /* === audio-schedule.js — czyste funkcje harmonogramu (testowalne bez AudioContext) === */
   function midiToFreq(midi) { return 440 * Math.pow(2, (midi - 69) / 12); }
+
+  // Karplus-Strong z uśrednianiem sąsiednich próbek ma okres N − 0,5 próbki, a N
+  // jest całkowite, więc samo z siebie fałszuje. `rate` (playbackRate) to koryguje.
+  function pluckTuning(freq, sampleRate) {
+    const period = Math.max(2, Math.round(sampleRate / freq));
+    return { period, rate: (freq * (period - 0.5)) / sampleRate };
+  }
 
   // strum: głosy bas→sopran z małym opóźnieniem
   function strumEvents(voicing, opts = {}) {
@@ -630,7 +777,10 @@
     for (const stp of def.steps) {
       if (stp.beat >= beatsPerChord) continue;         // wzorzec nie wystaje poza akord
       const t0 = at + stp.beat * beat;
-      if (stp.type === 'voice') push(stp.voice % n, t0, stp.len, stp.vel);
+      if (stp.type === 'voice') {                       // 4 głosy: arpeggio w górę i w dół
+        const v = n === 4 ? [0, 1, 2, 3, 2, 1, 2, 1][Math.round(stp.beat * 2)] : stp.voice % n;
+        push(v, t0, stp.len, stp.vel);
+      }
       else {
         const order = [];
         for (let v = 0; v < n; v++) order.push(stp.type === 'up' ? n - 1 - v : v);
@@ -788,15 +938,24 @@
   // zmienia litery) — stąd np. w C-dur zaznaczone A♭/G♯ pisze się A♭ (bVI).
   // stopień dla prymy względem toniki: minimalna alteracja, przy remisie bemol;
   // litera wynika ze stopnia (alteracja nie zmienia litery)
-  function nearestDegree(rootPc, tonic) {
+  // `raised`: akordy zmniejszone spoza skali prowadzą zwykle w górę (C♯° → Dm),
+  // więc przy remisie dostają krzyżyk zamiast bemola
+  function nearestDegree(rootPc, tonic, raised = false) {
     const ctr = (x) => { const r = mod12(x); return r > 6 ? r - 12 : r; };
     let best = null;
     for (let d = 0; d < 7; d++) {
       const alt = ctr(rootPc - tonic.pc - MAJOR_STEPS[d]);
-      const rank = Math.abs(alt) * 2 + (alt > 0 ? 1 : 0);
+      const rank = Math.abs(alt) * 2 + ((raised ? alt < 0 : alt > 0) ? 1 : 0);
       if (!best || rank < best.rank) best = { d, rank };
     }
     return { degree: best.d + 1, letter: LETTERS[(LETTERS.indexOf(tonic.letter) + best.d) % 7] };
+  }
+
+  // stopień prymy: dźwięk ze skali bierze jej literę, obcy — wg nearestDegree
+  function degreeOf(rootPc, tonic, scale, raised) {
+    const notes = spellScale(tonic.letter + accString(tonic.alt), scale) || [];
+    const d = notes.findIndex((n) => n.pc === rootPc);
+    return d >= 0 ? { degree: d + 1, letter: notes[d].letter } : nearestDegree(rootPc, tonic, raised);
   }
 
   function recognizeTriad(midis, opts = {}) {
@@ -826,7 +985,7 @@
       : matches.find((x) => x.root === bassPc) || matches[0];   // aug: pryma = bas
     const t = parseNote(key);
     if (!t) return { ok: false, reason: 'Nieznana tonacja.' };
-    const deg = nearestDegree(m.root, t);
+    const deg = degreeOf(m.root, t, scale, m.q === 'dim');
     const chord = buildChord(spellPc(m.root, deg.letter), m.q);
     chord.degree = deg.degree;
     chord.roman = canonicalRoman(chord, t.pc);
@@ -887,7 +1046,7 @@
     const dia = diatonicTriads(key, scale);
     const cands = readings.map(([q, inv]) => {
       const rootPc = inv === 'root' ? pcs[0] : pcs[1];
-      const deg = nearestDegree(rootPc, t);
+      const deg = degreeOf(rootPc, t, scale, q === 'd5');
       const chord = buildDyad(spellPc(rootPc, deg.letter), q);
       chord.degree = deg.degree;
       chord.roman = canonicalRoman(chord, t.pc);
@@ -911,6 +1070,56 @@
     };
   }
 
+  // cztery dźwięki → akord septymowy; przy kilku odczytach (np. °7 jest
+  // symetryczny) wygrywa diatoniczny, potem pryma w basie
+  function recognizeSeventh(midis, opts = {}) {
+    const { key = 'C', scale = 'major' } = opts;
+    if (!Array.isArray(midis) || midis.length !== 4) return { ok: false, reason: 'Potrzebuję dokładnie czterech dźwięków.' };
+    const sorted = midis.slice().sort((a, b) => a - b);
+    const pcs = sorted.map(mod12);
+    const set = [...new Set(pcs)];
+    if (set.length < 4) return { ok: false, reason: 'Dźwięki się dublują — septymowy potrzebuje czterech różnych klas wysokości.' };
+    const t = parseNote(key);
+    if (!t) return { ok: false, reason: 'Nieznana tonacja.' };
+    const scaleNotes = spellScale(key, scale) || [];
+    const found = [];
+    for (const root of set) {
+      for (const q of Object.keys(SEVENTH_QUALITIES)) {
+        if (!SEVENTH_QUALITIES[q].intervals.every((i) => set.includes(mod12(root + i)))) continue;
+        const deg = degreeOf(root, t, scale, SEVENTH_QUALITIES[q].triad === 'dim');
+        const chord = buildSeventh(spellPc(root, deg.letter), q);
+        chord.degree = deg.degree;
+        const triad = toTriad(chord);
+        triad.degree = deg.degree;
+        chord.roman = canonicalRoman(triad, t.pc).replace(/[°+]$/, '') + SEVENTH_QUALITIES[q].roman;
+        const diatonic = chord.pcs.every((pc) => scaleNotes.some((n) => n.pc === pc));
+        found.push({ chord, quality: q, diatonic, rank: (diatonic ? 0 : 2) + (root === pcs[0] ? 0 : 1) });
+      }
+    }
+    if (!found.length) return { ok: false, reason: 'To nie jest żaden z obsługiwanych akordów septymowych.' };
+    const pick = found.sort((a, b) => a.rank - b.rank)[0];
+    const chord = pick.chord;
+    const inversion = ['root', 'inv1', 'inv2', 'inv3'][chord.pcs.indexOf(pcs[0])];
+    const noteNames = pcs.map((pc) => chord.names[chord.pcs.indexOf(pc)]);
+    return {
+      ok: true, chord, quality: pick.quality, rootPc: chord.rootPc, bassPc: pcs[0],
+      inversion, inversionName: INVERSION_NAME[inversion],
+      slashName: inversion === 'root' ? chord.name : chord.name + '/' + noteNames[0],
+      noteNames, roman: chord.roman, diatonic: pick.diatonic, midis: sorted,
+    };
+  }
+
+  // power chord z oktawą: trzy dźwięki, dwie klasy wysokości, skrajne w oktawie
+  function recognizePower(midis, opts = {}) {
+    const no = { ok: false, reason: 'To nie jest power chord z oktawą (np. C‑G‑C albo G‑C‑G).' };
+    if (!Array.isArray(midis) || midis.length !== 3) return no;
+    const [a, b, c] = midis.slice().sort((x, y) => x - y);
+    if (c - a !== 12) return no;
+    const res = recognizeDyad([a, b], opts);
+    if (!res.ok || DYAD_QUALITIES[res.quality].step !== 4) return no;
+    return Object.assign({}, res, { noteNames: res.noteNames.concat(res.noteNames[0]), midis: [a, b, c] });
+  }
+
   /* === share-state.js — stan aplikacji ⇄ fragment URL (czyste funkcje) === */
   // Format jak query string, ale we fragmencie: `#k=C&s=major&p=I-V-vi-IV…`.
   // Wartości są percent-encodowane — alterowane stopnie z `#` (np. `#iv°`)
@@ -920,7 +1129,7 @@
   // bpm · pt wzorzec rytmiczny · st tryb sceny · m melodia „3,5,-,1".
   // decode jest pobłażliwy: nieznane/zepsute pary pomija, liczby klamruje,
   // odwrócony zakres progów naprawia — śmieciowy hash nigdy nie wywraca UI.
-  const SHARE_INV = ['all', 'root', 'inv1', 'inv2'];
+  const SHARE_INV = ['all', 'root', 'inv1', 'inv2', 'inv3'];
   const clampInt = (x, lo, hi) => Math.min(hi, Math.max(lo, Math.round(Number(x))));
 
   function encodeShareState(st = {}) {
@@ -987,7 +1196,7 @@
   const PRESETS = [
     { name: 'Pop',           text: 'I-V-vi-IV' },
     { name: 'Andaluzyjska',  text: 'i-bVII-bVI-V' },
-    { name: 'Jazz ii-V-I',   text: 'ii-V-I' },
+    { name: 'Jazz ii-V-I',   text: 'ii7-V7-Imaj7' },
     { name: 'Lata 50.',      text: 'I-vi-IV-V' },
     { name: 'Rock',          text: 'I-bVII-IV-I' },
     { name: 'Metal',         text: 'i-bVI-bVII' },
@@ -997,7 +1206,7 @@
   return {
     LETTERS, NAT_PC, SCALE_STEPS, SCALE_LABEL, scaleLabel,
     QUALITY_INTERVALS, QUALITY_SUFFIX, OPEN_MIDI, STRING_SETS, STRING_NAMES, TUNINGS,
-    INVERSIONS, DYAD_INVERSIONS, INVERSION_NAME, PRESETS,
+    INVERSIONS, DYAD_INVERSIONS, INVERSION_NAME, PRESETS, withOctave, OCTAVE_INVERSIONS, SEVENTH_QUALITIES, buildSeventh, toTriad, seventhFor, recognizeSeventh, recognizePower, keysFor, keyForScale, pluckTuning,
     DYAD_QUALITIES, CHORD_TYPES, stringSetsFor, inversionsFor,
     mod12, spellPc, parseNote, spellScale, qualityFrom, buildChord,
     buildDyad, dyadQualityFrom, triadToDyad, chordForType,
