@@ -14,6 +14,9 @@
     minor:    [0, 2, 3, 5, 7, 8, 10],
     harmonic: [0, 2, 3, 5, 7, 8, 11],
     melodic:  [0, 2, 3, 5, 7, 9, 11],
+    dorian:     [0, 2, 3, 5, 7, 9, 10],
+    phrygian:   [0, 1, 3, 5, 7, 8, 10],
+    mixolydian: [0, 2, 4, 5, 7, 9, 10],
   };
   const MAJOR_STEPS = SCALE_STEPS.major;
 
@@ -22,6 +25,9 @@
     minor:    'molowa naturalna',
     harmonic: 'molowa harmoniczna',
     melodic:  'molowa melodyczna (wznosząca)',
+    dorian:     'dorycka',
+    phrygian:   'frygijska',
+    mixolydian: 'miksolidyjska',
   };
   function scaleLabel(key) { return SCALE_LABEL[key] || key; }
 
@@ -101,7 +107,7 @@
   // tonacje do wyboru: w moll cis i gis (4 i 5 krzyżyków) zamiast des i as
   const MAJOR_KEYS = ['C', 'G', 'D', 'A', 'E', 'B', 'F#', 'Db', 'Ab', 'Eb', 'Bb', 'F'];
   const MINOR_KEYS = ['C', 'G', 'D', 'A', 'E', 'B', 'F#', 'C#', 'G#', 'Eb', 'Bb', 'F'];
-  const keysFor = (scaleKey) => (scaleKey === 'major' ? MAJOR_KEYS : MINOR_KEYS).slice();
+  const keysFor = (scaleKey) => (scaleMode(scaleKey) === 'major' ? MAJOR_KEYS : MINOR_KEYS).slice();
 
   // ta sama tonika w pisowni właściwej dla skali (Db-moll → C#-moll); null = nieznana
   function keyForScale(key, scaleKey) {
@@ -354,6 +360,8 @@
       'bVI':  { 'bVII': 4, 'V': 3, 'I': 2 },
       'bIII': { 'bVII': 3, 'bVI': 3, 'IV': 2 },
       'iv':   { 'I': 4, 'V': 2, 'bVII': 1 },
+      'v':    { 'IV': 4, 'I': 3, 'bVII': 2 },          // miksolidyjska
+      'iii°': { 'IV': 3, 'vi': 2 },
     },
     minor: {
       'i':    { 'iv': 5, 'bVII': 4, 'bVI': 4, 'V': 4, 'v': 3, 'bIII': 3, 'ii°': 2, 'bII': 2, 'vii°': 1 },
@@ -366,6 +374,12 @@
       'bVI':  { 'V': 6, 'bVII': 4, 'iv': 2, 'i': 2 },
       'bVII': { 'i': 4, 'bVI': 3, 'bIII': 2, 'iv': 2 },
       'vii°': { 'i': 6, 'V': 2 },
+      // akordy skali doryckiej i frygijskiej
+      'ii':   { 'i': 3, 'bIII': 2, 'IV': 1 },
+      'IV':   { 'i': 5, 'bVII': 3, 'bIII': 2 },
+      'vi°':  { 'bVII': 3, 'i': 2 },
+      'v°':   { 'bVI': 3, 'i': 2 },
+      'bvii': { 'i': 4, 'bVI': 2, 'bII': 2 },
     },
   };
   const SUGGEST_CANDIDATES = {
@@ -392,7 +406,8 @@
     if (tonic) return tonic.quality === 'min' ? 'minor' : 'major';
     return scale && SCALE_STEPS[scale] ? scaleMode(scale) : 'major';
   }
-  const scaleMode = (sc) => (sc === 'major' ? 'major' : 'minor');
+  // tryb wg tercji skali: miksolidyjska jest durowa, dorycka i frygijska molowe
+  const scaleMode = (sc) => (sc === 'major' || sc === 'mixolydian' ? 'major' : 'minor');
 
   // bonus za kontynuację znanego wzorca: sufiks progresji (do 3 akordów)
   // dopasowany cyklicznie do korpusu; dłuższy kontekst → większy bonus
@@ -923,15 +938,24 @@
   // zmienia litery) — stąd np. w C-dur zaznaczone A♭/G♯ pisze się A♭ (bVI).
   // stopień dla prymy względem toniki: minimalna alteracja, przy remisie bemol;
   // litera wynika ze stopnia (alteracja nie zmienia litery)
-  function nearestDegree(rootPc, tonic) {
+  // `raised`: akordy zmniejszone spoza skali prowadzą zwykle w górę (C♯° → Dm),
+  // więc przy remisie dostają krzyżyk zamiast bemola
+  function nearestDegree(rootPc, tonic, raised = false) {
     const ctr = (x) => { const r = mod12(x); return r > 6 ? r - 12 : r; };
     let best = null;
     for (let d = 0; d < 7; d++) {
       const alt = ctr(rootPc - tonic.pc - MAJOR_STEPS[d]);
-      const rank = Math.abs(alt) * 2 + (alt > 0 ? 1 : 0);
+      const rank = Math.abs(alt) * 2 + ((raised ? alt < 0 : alt > 0) ? 1 : 0);
       if (!best || rank < best.rank) best = { d, rank };
     }
     return { degree: best.d + 1, letter: LETTERS[(LETTERS.indexOf(tonic.letter) + best.d) % 7] };
+  }
+
+  // stopień prymy: dźwięk ze skali bierze jej literę, obcy — wg nearestDegree
+  function degreeOf(rootPc, tonic, scale, raised) {
+    const notes = spellScale(tonic.letter + accString(tonic.alt), scale) || [];
+    const d = notes.findIndex((n) => n.pc === rootPc);
+    return d >= 0 ? { degree: d + 1, letter: notes[d].letter } : nearestDegree(rootPc, tonic, raised);
   }
 
   function recognizeTriad(midis, opts = {}) {
@@ -961,7 +985,7 @@
       : matches.find((x) => x.root === bassPc) || matches[0];   // aug: pryma = bas
     const t = parseNote(key);
     if (!t) return { ok: false, reason: 'Nieznana tonacja.' };
-    const deg = nearestDegree(m.root, t);
+    const deg = degreeOf(m.root, t, scale, m.q === 'dim');
     const chord = buildChord(spellPc(m.root, deg.letter), m.q);
     chord.degree = deg.degree;
     chord.roman = canonicalRoman(chord, t.pc);
@@ -1022,7 +1046,7 @@
     const dia = diatonicTriads(key, scale);
     const cands = readings.map(([q, inv]) => {
       const rootPc = inv === 'root' ? pcs[0] : pcs[1];
-      const deg = nearestDegree(rootPc, t);
+      const deg = degreeOf(rootPc, t, scale, q === 'd5');
       const chord = buildDyad(spellPc(rootPc, deg.letter), q);
       chord.degree = deg.degree;
       chord.roman = canonicalRoman(chord, t.pc);
@@ -1062,8 +1086,7 @@
     for (const root of set) {
       for (const q of Object.keys(SEVENTH_QUALITIES)) {
         if (!SEVENTH_QUALITIES[q].intervals.every((i) => set.includes(mod12(root + i)))) continue;
-        const degree = scaleNotes.findIndex((n) => n.pc === root);
-        const deg = degree >= 0 ? { degree: degree + 1, letter: scaleNotes[degree].letter } : nearestDegree(root, t);
+        const deg = degreeOf(root, t, scale, SEVENTH_QUALITIES[q].triad === 'dim');
         const chord = buildSeventh(spellPc(root, deg.letter), q);
         chord.degree = deg.degree;
         const triad = toTriad(chord);
