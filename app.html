@@ -556,11 +556,14 @@ button, .chip, label.opt { touch-action: manipulation; -webkit-tap-highlight-col
   #ex-result .ex-actions { margin-top: 8px; flex-wrap: nowrap; }
 }
 
-@media (max-width: 360px) {
+/* węższy telefon: ciaśniejszy pasek, żeby „Odtwórz” mieściło się w przycisku */
+@media (max-width: 389px) {
   #m-player { gap: 4px; padding: 5px; }
   #m-player button { width: 40px; height: 44px; }
-  #m-player #m-play span { display: none; }
   #m-player .m-tempo button { width: 28px; }
+}
+@media (max-width: 360px) {
+  #m-player #m-play span { display: none; }
 }
 
 /* — telefon w poziomie: scena musi się zmieścić na niskim ekranie — */
