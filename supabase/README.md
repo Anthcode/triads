@@ -5,12 +5,14 @@ GitHub Pages nie ukryje klucza API, więc zapytania idą przez funkcję brzegow�
 
 ## Włączenie
 
-Funkcja i tabela są wdrożone. Brakuje klucza API Anthropic: w panelu
+Funkcja i tabela są wdrożone. Brakuje klucza OpenRouter: w panelu
 [Edge Functions → Secrets](https://supabase.com/dashboard/project/ewaskjaophjtikbrcexd/functions/secrets)
-dodaj `ANTHROPIC_API_KEY`. Do tego czasu funkcja odpowiada 503.
+dodaj `OPENROUTER_API_KEY`. Do tego czasu funkcja odpowiada 503.
 
-- Ustaw też miesięczny limit wydatków w Claude Console. Limity dzienne to
-  pierwsza zapora, nie jedyna.
+- Klucz załóż z limitem kredytów (openrouter.ai, ustawienia klucza). Limity
+  dzienne to pierwsza zapora, nie jedyna.
+- Model: `anthropic/claude-haiku-5.5`, zapasowo `openai/gpt-6-luna`. Inny model
+  ustawisz sekretem `WHATIF_MODEL` (musi obsługiwać structured outputs).
 - Sekrety `DAILY_LIMIT` (300), `IP_LIMIT` (20) i `ALLOWED_ORIGINS`
   (`https://anthcode.github.io,http://localhost:8000`) są opcjonalne.
 - Limit z jednego adresu jest orientacyjny. Twardą granicą jest limit łączny.
@@ -24,8 +26,3 @@ supabase link --project-ref ewaskjaophjtikbrcexd
 supabase db push
 supabase functions deploy whatif
 ```
-
-## Bez pośrednika
-
-Gdy `WHATIF_PROXY` w `app.html` jest puste, aplikacja prosi o własny klucz API i
-wysyła zapytanie prosto do `api.anthropic.com`.

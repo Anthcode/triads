@@ -155,12 +155,8 @@ button.play.lit { box-shadow: 0 0 0 4px var(--amber-soft); }
 
 /* — „Co jeśli?”: wersje progresji od modelu — */
 .whatif { margin: 0 0 16px; }
-.wi-dirs, .wi-key, .wi-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.wi-dirs, .wi-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .wi-dirs .chip:disabled { opacity: .4; cursor: progress; }
-.wi-key { margin-top: 10px; }
-.wi-key[hidden] { display: none; }
-.wi-key label { flex-basis: 100%; font-size: 13px; color: var(--ink-dim); text-transform: none; letter-spacing: 0; }
-.wi-key input { flex: 1 1 220px; min-width: 0; min-height: 44px; padding: 8px 14px; border: 2px solid var(--edge); border-radius: 999px; background: var(--panel); color: var(--ink); font: 16px var(--mono); }
 #wi-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; margin-top: 10px; }
 #wi-list:empty { display: none; }
 .wi-card { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 2px solid var(--edge); border-radius: var(--radius); background: var(--panel); }
@@ -656,11 +652,6 @@ button, .chip, label.opt { touch-action: manipulation; -webkit-tap-highlight-col
     <div class="chips" id="presets"></div>
     <div class="whatif" id="whatif">
       <div class="wi-dirs" id="wi-dirs" role="group" aria-label="Co jeśli?"><span class="suggest-label">Co jeśli?</span></div>
-      <form class="wi-key" id="wi-key" hidden>
-        <label for="wi-keyinput">Prototyp: wklej swój klucz API Anthropic. Zostaje w tej karcie przeglądarki i trafia tylko do api.anthropic.com. Zapytania obciążają Twoje konto.</label>
-        <input type="password" id="wi-keyinput" autocomplete="off" placeholder="sk-ant-…">
-        <button class="btn" type="submit">Użyj klucza</button>
-      </form>
       <p class="hint" id="wi-status" role="status" hidden></p>
       <div id="wi-list"></div>
     </div>
@@ -2969,12 +2960,11 @@ function applySharedState() {
 
 /* === whatif-ui — „Co jeśli?”: wersje własnej progresji do odsłuchu i porównania ===
    Zapytanie i sprawdzanie odpowiedzi: whatif.js. */
-// pośrednik (supabase/README.md); pusty adres = klucz API użytkownika
+// pośrednik z kluczem OpenRouter (supabase/README.md)
 const WHATIF_PROXY = 'https://ewaskjaophjtikbrcexd.supabase.co/functions/v1/whatif';
 const WHATIF_PROXY_KEY = 'sb_publishable_Sxh6rZFMOVCjFLA9rLVISg_MaJF2bsE';   // jawny z założenia
 const WhatIfUI = (() => {
-  const KEY_STORE = 'triads-api-key';
-  let base = null, variations = [], previous = null, pending = null, busy = false, lit = null;
+  let base = null, variations = [], previous = null, busy = false, lit = null;
   const make = (tag, cls, text) => {
     const e = document.createElement(tag);
     if (tag === 'button') e.type = 'button';
@@ -2982,7 +2972,6 @@ const WhatIfUI = (() => {
     if (text !== undefined) e.textContent = text;      // tekst z modelu nigdy jako HTML
     return e;
   };
-  const apiKey = () => { try { return sessionStorage.getItem(KEY_STORE) || ''; } catch (_) { return ''; } };
   const tokens = () => $('#progtext').value.split(/[\s,|–—-]+/).filter(Boolean);
   const current = () => ({ progression: tokens(), melody: tokens().map((_, i) => state.melody[i] || null) });
 
@@ -3074,20 +3063,13 @@ const WhatIfUI = (() => {
   }
 
   async function call(input) {
-    const key = apiKey();
-    const res = await fetch(WHATIF_PROXY || WhatIf.API_URL, {
+    const res = await fetch(WHATIF_PROXY, {
       method: 'POST',
-      headers: WHATIF_PROXY ? { 'content-type': 'application/json', apikey: WHATIF_PROXY_KEY }
-        : Object.assign(WhatIf.apiHeaders(key), { 'anthropic-dangerous-direct-browser-access': 'true' }),
-      body: JSON.stringify(WHATIF_PROXY ? input : WhatIf.buildRequest(input)),
+      headers: { 'content-type': 'application/json', apikey: WHATIF_PROXY_KEY },
+      body: JSON.stringify(input),
       signal: AbortSignal.timeout ? AbortSignal.timeout(60000) : undefined,
     });
-    if (res.status === 401 && !WHATIF_PROXY) {
-      try { sessionStorage.removeItem(KEY_STORE); } catch (_) { /* nic do usunięcia */ }
-      $('#wi-key').hidden = false;
-      throw new Error('Klucz API został odrzucony. Wklej go jeszcze raz.');
-    }
-    if (res.status === 503 && WHATIF_PROXY) throw new Error('„Co jeśli?” nie jest jeszcze włączone.');
+    if (res.status === 503) throw new Error('„Co jeśli?” nie jest jeszcze włączone.');
     if (res.status === 429) throw new Error('Limit zapytań wyczerpany. Spróbuj później.');
     const body = await res.json().catch(() => null);
     if (!res.ok) throw new Error('Nie udało się zapytać modelu (błąd ' + res.status + ').');
@@ -3099,10 +3081,6 @@ const WhatIfUI = (() => {
     const now = current();
     const checked = WhatIf.validateInput(Object.assign({ key: state.key, scale: state.scale, direction }, now));
     if (!checked.ok) { status(checked.error); return; }
-    if (!WHATIF_PROXY && !apiKey()) {
-      pending = direction; $('#wi-key').hidden = false; $('#wi-keyinput').focus();
-      return;
-    }
     busy = true;
     document.querySelectorAll('#wi-dirs button').forEach((b) => { b.disabled = true; });
     status('Szukam trzech wersji…');
@@ -3130,16 +3108,6 @@ const WhatIfUI = (() => {
       b.addEventListener('click', () => ask(id));
       $('#wi-dirs').appendChild(b);
     }
-    $('#wi-key').addEventListener('submit', (e) => {
-      e.preventDefault();
-      const v = $('#wi-keyinput').value.trim();
-      if (!v) return;
-      try { sessionStorage.setItem(KEY_STORE, v); }
-      catch (_) { status('Ta przeglądarka nie pozwala zapamiętać klucza (tryb prywatny?).'); return; }
-      $('#wi-keyinput').value = ''; $('#wi-key').hidden = true;
-      if (pending) ask(pending);
-      pending = null;
-    });
   }
 
   return { init, refresh, quiet };

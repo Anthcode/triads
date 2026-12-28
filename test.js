@@ -691,8 +691,9 @@ assert(!W.validateInput({ key: 'C', scale: 'major', direction: 'darker', progres
 assert(!W.validateInput({ key: 'C', scale: 'major', direction: 'toString', progression: ['I'] }).ok, 'nieznany kierunek jest odrzucany');
 assert(!W.validateInput({ key: 'C', scale: 'major', direction: 'darker', progression: Array(17).fill('I') }).ok, 'za długa progresja jest odrzucana');
 const req = W.buildRequest(wi.value);
-assert(req.model === W.MODEL && req.output_config.format.type === 'json_schema' && !('temperature' in req), 'żądanie: model, schemat JSON, bez temperature');
-assert(req.messages[0].content.includes('I (top: 3), V (top: any)'), 'żądanie niesie progresję z melodią');
+assert(req.models.join() === W.MODEL + ',' + W.FALLBACK_MODEL && req.response_format.type === 'json_schema' && req.provider.require_parameters, 'żądanie: model z zapasowym, schemat JSON, tylko dostawcy ze schematem');
+assert(W.buildRequest(wi.value, W.FALLBACK_MODEL).models.length === 1, 'model zapasowy jako główny nie jest dublowany');
+assert(req.messages[1].content.includes('I (top: 3), V (top: any)'), 'żądanie niesie progresję z melodią');
 const vr = (degrees, top = 'any') => ({ title: 't', why: 'w', chords: degrees.map((degree) => ({ degree, top })) });
 const clean = W.cleanVariations([
   { title: 'kopia', why: '', chords: [{ degree: 'I', top: '3' }, { degree: 'V', top: 'any' }, { degree: 'vi', top: 'any' }, { degree: 'IV', top: 'any' }] },
@@ -705,9 +706,10 @@ const clean = W.cleanVariations([
 assert(clean.length === 2, 'odpada kopia oryginału, septyma, duplikat i śmieci, jest: ' + clean.length);
 assert(clean[0].progression.join('-') === 'I-bVII-vii°-iv' && clean[0].melody.join('') === '5555', 'zapis stopni ujednolicony (♭ → b, o → °)');
 assert(E.parseProgression(clean[0].progression.join('-'), 'C').ok, 'propozycja przechodzi przez parser aplikacji');
-const reply = (stop_reason, text) => W.readReply({ stop_reason, content: [{ type: 'thinking', thinking: '' }, { type: 'text', text }] });
-assert(reply('end_turn', '{"variations":[]}').ok, 'odczyt odpowiedzi z blokiem thinking na początku');
-assert(!reply('refusal', '').ok && !reply('max_tokens', '{"var').ok && !reply('end_turn', 'nie JSON').ok, 'odmowa, urwana i nieczytelna odpowiedź dają błąd');
+const reply = (finish_reason, content, extra) => W.readReply({ choices: [{ finish_reason, message: Object.assign({ content }, extra) }] });
+assert(reply('stop', '{"variations":[]}').ok, 'odczyt odpowiedzi Chat Completions');
+assert(!reply('content_filter', '').ok && !reply('length', '{"var').ok && !reply('stop', 'nie JSON').ok && !reply('stop', '', { refusal: 'no' }).ok, 'odmowa, urwana i nieczytelna odpowiedź dają błąd');
+assert(!W.readReply({ error: { code: 502 } }).ok, 'błąd w treści odpowiedzi 200 daje błąd');
 
 console.log(`\n${'='.repeat(40)}\nWynik: ${pass} ✔ / ${fail} ✘  (razem ${pass + fail})`);
 process.exit(fail ? 1 : 0);

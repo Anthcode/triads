@@ -17,6 +17,7 @@ const ORIGINS = (env('ALLOWED_ORIGINS') || 'https://anthcode.github.io,http://lo
 const DAILY_LIMIT = Number(env('DAILY_LIMIT') || 300);   // zapytań na dobę łącznie
 const IP_LIMIT = Number(env('IP_LIMIT') || 20);          // zapytań na dobę z jednego adresu
 const MAX_BODY = 4000;
+const MODEL = env('WHATIF_MODEL');                       // pusty = model z whatif.js
 
 async function takeQuota(ip: string): Promise<boolean> {
   const day = new Date().toISOString().slice(0, 10);
@@ -63,8 +64,8 @@ Deno.serve(async (req: Request) => {
   const checked = WhatIf.validateInput(input);
   if (!checked.ok) return reply(400, { error: checked.error });
 
-  const anthropicKey = env('ANTHROPIC_API_KEY');
-  if (!anthropicKey) return reply(503, { error: 'not configured' });
+  const modelKey = env('OPENROUTER_API_KEY');
+  if (!modelKey) return reply(503, { error: 'not configured' });
 
   try {
     const ip = req.headers.get('cf-connecting-ip')
@@ -73,15 +74,19 @@ Deno.serve(async (req: Request) => {
 
     const res = await fetch(WhatIf.API_URL, {
       method: 'POST',
-      headers: WhatIf.apiHeaders(anthropicKey),
-      body: JSON.stringify(WhatIf.buildRequest(checked.value)),
+      headers: WhatIf.apiHeaders(modelKey),
+      body: JSON.stringify(WhatIf.buildRequest(checked.value, MODEL)),
     });
     if (!res.ok) {
       console.error('API', res.status, await res.text());      // szczegóły tylko w logach
       return reply(res.status === 429 ? 429 : 502, { error: 'upstream' });
     }
     const body = await res.json();
-    return reply(200, { stop_reason: body.stop_reason, content: body.content });
+    if (body.error) {                                          // bywa też przy statusie 200
+      console.error('API', JSON.stringify(body.error));
+      return reply(502, { error: 'upstream' });
+    }
+    return reply(200, { choices: body.choices });
   } catch (e) {
     console.error(String(e));
     return reply(502, { error: 'upstream' });

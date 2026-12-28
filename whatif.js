@@ -8,9 +8,10 @@
 })(typeof self !== 'undefined' ? self : this, function (engine) {
   'use strict';
 
-  const MODEL = 'claude-haiku-5-5';
-  const API_URL = 'https://api.anthropic.com/v1/messages';
-  const API_VERSION = '2026-10-21';
+  // przez OpenRouter; drugi model przejmuje, gdy pierwszy zwróci błąd
+  const MODEL = 'anthropic/claude-haiku-5.5';
+  const FALLBACK_MODEL = 'openai/gpt-6-luna';
+  const API_URL = 'https://openrouter.ai/api/v1/chat/completions';
   const MAX_INPUT = 16;          // akordy progresji wysyłane do modelu
   const MAX_OUTPUT = 24;         // akordy w propozycji (bridge wydłuża progresję)
   const TOPS = ['1', '3', '5'];
@@ -97,34 +98,41 @@
     return { ok: true, value: { key, scale, direction, progression: degrees, melody: tops } };
   }
 
-  // treść żądania do Messages API (input musi przejść przez validateInput)
-  function buildRequest(input) {
+  // treść żądania do Chat Completions (input musi przejść przez validateInput)
+  function buildRequest(input, model) {
     const chords = input.progression.map((d, i) => `${d} (top: ${input.melody[i] || 'any'})`).join(', ');
+    const first = model || MODEL;
     return {
-      model: MODEL,
+      models: first === FALLBACK_MODEL ? [first] : [first, FALLBACK_MODEL],
       max_tokens: 6000,
-      system: SYSTEM,
-      output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMA } },
-      messages: [{
-        role: 'user',
-        content: `Key: ${input.key} ${input.scale}\nProgression: ${chords}\nRequest: ${DIRECTIONS[input.direction].ask}`,
-      }],
+      reasoning: { effort: 'low' },
+      response_format: { type: 'json_schema', json_schema: { name: 'variations', strict: true, schema: SCHEMA } },
+      provider: { require_parameters: true },   // tylko dostawcy, którzy pilnują schematu
+      messages: [
+        { role: 'system', content: SYSTEM },
+        {
+          role: 'user',
+          content: `Key: ${input.key} ${input.scale}\nProgression: ${chords}\nRequest: ${DIRECTIONS[input.direction].ask}`,
+        },
+      ],
     };
   }
 
   function apiHeaders(apiKey) {
-    return { 'content-type': 'application/json', 'x-api-key': apiKey, 'anthropic-version': API_VERSION };
+    return { 'content-type': 'application/json', authorization: 'Bearer ' + apiKey, 'x-title': 'Triady' };
   }
 
-  // odpowiedź Messages API → surowa lista propozycji
+  // odpowiedź Chat Completions → surowa lista propozycji
   function readReply(body) {
-    if (!body || body.stop_reason !== 'end_turn') {
-      const why = body && body.stop_reason === 'refusal' ? 'Model odmówił odpowiedzi.' : 'Odpowiedź modelu jest niepełna.';
+    const choice = body && !body.error && body.choices && body.choices[0];
+    const message = (choice && choice.message) || {};
+    if (!choice || choice.finish_reason !== 'stop' || message.refusal) {
+      const refused = message.refusal || (choice && choice.finish_reason === 'content_filter');
+      const why = refused ? 'Model odmówił odpowiedzi.' : 'Odpowiedź modelu jest niepełna.';
       return { ok: false, error: why + ' Spróbuj jeszcze raz.' };
     }
-    const text = (body.content || []).filter((b) => b.type === 'text').pop();
     try {
-      const data = JSON.parse(text.text);
+      const data = JSON.parse(message.content);
       if (Array.isArray(data.variations)) return { ok: true, variations: data.variations };
     } catch (_) { /* niżej wspólny komunikat */ }
     return { ok: false, error: 'Nie umiem odczytać odpowiedzi modelu. Spróbuj jeszcze raz.' };
@@ -155,7 +163,7 @@
   }
 
   return {
-    MODEL, API_URL, MAX_INPUT, MAX_OUTPUT, DIRECTIONS,
+    MODEL, FALLBACK_MODEL, API_URL, MAX_INPUT, MAX_OUTPUT, DIRECTIONS,
     validateInput, buildRequest, apiHeaders, readReply, cleanVariations,
   };
 });
