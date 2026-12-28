@@ -75,7 +75,8 @@
     '- Upper case is major, lower case is minor, suffix ° is diminished, suffix + is augmented, prefix b or # alters the root.',
     '- Triads only: no sevenths, sus, add or slash chords.',
     '"top" is the chord member in the highest voice: 1 (root), 3 (third), 5 (fifth) or any. Use it to shape a singable line.',
-    'title: at most 4 words. why: one sentence naming the concrete move (what was swapped or borrowed). Write title and why in Polish.',
+    '"top" counts from the root of EACH chord, not from the key: in C major, top 5 on I is G but top 5 on V is D. Work out the actual note names before you shape the line.',
+    'title: at most 4 words. why: one sentence naming the chord change only (what was swapped or borrowed). Do not describe the top line or name its notes; the app shows them. Write title and why in Polish.',
   ].join('\n');
 
   const normalizeDegree = (t) => String(t).trim()
@@ -105,7 +106,7 @@
     return {
       models: first === FALLBACK_MODEL ? [first] : [first, FALLBACK_MODEL],
       max_tokens: 6000,
-      reasoning: { effort: 'low' },
+      reasoning: { effort: 'low', exclude: true },
       response_format: { type: 'json_schema', json_schema: { name: 'variations', strict: true, schema: SCHEMA } },
       provider: { require_parameters: true },   // tylko dostawcy, którzy pilnują schematu
       messages: [

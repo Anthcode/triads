@@ -86,7 +86,13 @@ Deno.serve(async (req: Request) => {
       console.error('API', JSON.stringify(body.error));
       return reply(502, { error: 'upstream' });
     }
-    return reply(200, { choices: body.choices });
+    // tylko to, czego używa readReply: bez rozumowania i podpisów modelu
+    return reply(200, {
+      choices: (body.choices ?? []).map((c: any) => ({
+        finish_reason: c.finish_reason,
+        message: { content: c.message?.content, refusal: c.message?.refusal },
+      })),
+    });
   } catch (e) {
     console.error(String(e));
     return reply(502, { error: 'upstream' });
