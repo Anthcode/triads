@@ -81,6 +81,12 @@
   const normalizeDegree = (t) => String(t).trim()
     .replace(/♭/g, 'b').replace(/♯/g, '#').replace(/dim$|o$/, '°').replace(/aug$/, '+');
 
+  // silnik zna też septymy (V7), ale model i ta funkcja pracują na triadach
+  const isTriad = (degree, key) => {
+    const c = engine().parseDegree(degree, key);
+    return !!c && c.pcs.length === 3;
+  };
+
   // Wejście od użytkownika (w pośredniku: od kogokolwiek z internetu) → tylko
   // znane pola i poprawne stopnie, żeby nie dało się przemycić własnego promptu.
   function validateInput(input) {
@@ -93,7 +99,7 @@
     if (!Array.isArray(progression) || !progression.length) return fail('Pusta progresja.');
     if (progression.length > MAX_INPUT) return fail(`„Co jeśli?” przyjmuje najwyżej ${MAX_INPUT} akordów.`);
     const degrees = progression.map(normalizeDegree);
-    if (!degrees.every((d) => engine().parseDegree(d, key))) return fail('Nie rozumiem tej progresji.');
+    if (!degrees.every((d) => isTriad(d, key))) return fail('Nie rozumiem tej progresji.');
     const tops = degrees.map((_, i) => (Array.isArray(melody) && TOPS.indexOf(melody[i]) >= 0 ? melody[i] : null));
     return { ok: true, value: { key, scale, direction, progression: degrees, melody: tops } };
   }
@@ -158,7 +164,7 @@
     for (const v of Array.isArray(raw) ? raw : []) {
       if (!v || !Array.isArray(v.chords) || !v.chords.length || v.chords.length > MAX_OUTPUT) continue;
       const progression = v.chords.map((c) => normalizeDegree(c && c.degree));
-      if (!progression.every((d) => engine().parseDegree(d, input.key))) continue;
+      if (!progression.every((d) => isTriad(d, input.key))) continue;
       const melody = v.chords.map((c) => (TOPS.indexOf(c.top) >= 0 ? c.top : null));
       const s = sig(progression, melody);
       if (seen.has(s)) continue;
