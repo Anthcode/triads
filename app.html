@@ -2969,7 +2969,9 @@ function applySharedState() {
 
 /* === whatif-ui — „Co jeśli?”: wersje własnej progresji do odsłuchu i porównania ===
    Zapytanie i sprawdzanie odpowiedzi: whatif.js. */
-const WHATIF_PROXY = '';        // adres pośrednika (proxy/README.md); pusty = klucz użytkownika
+// pośrednik (supabase/README.md); pusty adres = klucz API użytkownika
+const WHATIF_PROXY = 'https://ewaskjaophjtikbrcexd.supabase.co/functions/v1/whatif';
+const WHATIF_PROXY_KEY = 'sb_publishable_Sxh6rZFMOVCjFLA9rLVISg_MaJF2bsE';   // jawny z założenia
 const WhatIfUI = (() => {
   const KEY_STORE = 'triads-api-key';
   let base = null, variations = [], previous = null, pending = null, busy = false, lit = null;
@@ -3075,7 +3077,7 @@ const WhatIfUI = (() => {
     const key = apiKey();
     const res = await fetch(WHATIF_PROXY || WhatIf.API_URL, {
       method: 'POST',
-      headers: WHATIF_PROXY ? { 'content-type': 'application/json' }
+      headers: WHATIF_PROXY ? { 'content-type': 'application/json', apikey: WHATIF_PROXY_KEY }
         : Object.assign(WhatIf.apiHeaders(key), { 'anthropic-dangerous-direct-browser-access': 'true' }),
       body: JSON.stringify(WHATIF_PROXY ? input : WhatIf.buildRequest(input)),
       signal: AbortSignal.timeout ? AbortSignal.timeout(60000) : undefined,
@@ -3085,6 +3087,7 @@ const WhatIfUI = (() => {
       $('#wi-key').hidden = false;
       throw new Error('Klucz API został odrzucony. Wklej go jeszcze raz.');
     }
+    if (res.status === 503 && WHATIF_PROXY) throw new Error('„Co jeśli?” nie jest jeszcze włączone.');
     if (res.status === 429) throw new Error('Limit zapytań wyczerpany. Spróbuj później.');
     const body = await res.json().catch(() => null);
     if (!res.ok) throw new Error('Nie udało się zapytać modelu (błąd ' + res.status + ').');

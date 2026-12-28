@@ -16,7 +16,7 @@ Najważniejsze możliwości:
 - Parsowanie progresji zapisanych cyframi rzymskimi, na przykład `I-V-vi-IV` albo `i-bVII-bVI-V`.
 - Automatyczne układanie voicingów z minimalnym prowadzeniem głosów.
 - Melodia na górze: dla każdego akordu progresji można wybrać, czy w sopranie ma być pryma, tercja czy kwinta. Plan korzysta wtedy także z sąsiednich zestawów strun i unika dużych skoków melodii; wybór zapisuje się w linku (`m=`).
-- „Co jeśli?” (prototyp): model językowy proponuje trzy wersje Twojej progresji (mroczniej, jaśniej, zaskocz mnie, dopisz bridge) do porównania ze słuchu. Model podaje tylko stopnie i dźwięk na górze, chwyty liczy silnik. Wymaga [pośrednika](proxy/README.md) albo własnego klucza API.
+- „Co jeśli?” (prototyp): model językowy proponuje trzy wersje Twojej progresji (mroczniej, jaśniej, zaskocz mnie, dopisz bridge) do porównania ze słuchu. Model podaje tylko stopnie i dźwięk na górze, chwyty liczy silnik. Wymaga [pośrednika na Supabase](supabase/README.md).
 - Sugestie „co dalej?” dla kolejnego stopnia progresji na podstawie heurystyk harmonicznych i korpusu popularnych wzorców.
 - Odtwarzanie pojedynczych voicingów i całych progresji przez Web Audio, z rytmami, metronomem, count-inem i opcjonalnym pogłosem.
 - Tryb Sceny do grania i prezentacji progresji na dużym, animowanym gryfie.
