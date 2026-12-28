@@ -706,6 +706,9 @@ const clean = W.cleanVariations([
 assert(clean.length === 2, 'odpada kopia oryginału, septyma, duplikat i śmieci, jest: ' + clean.length);
 assert(clean[0].progression.join('-') === 'I-bVII-vii°-iv' && clean[0].melody.join('') === '5555', 'zapis stopni ujednolicony (♭ → b, o → °)');
 assert(E.parseProgression(clean[0].progression.join('-'), 'C').ok, 'propozycja przechodzi przez parser aplikacji');
+assert(clean[0].why === 'Zmiany: 2. V → bVII, 3. vi → vii°, 4. IV → iv', 'opis zmian liczony ze stopni, jest: ' + clean[0].why);
+const br = W.cleanVariations([vr(['I', 'V', 'vi', 'IV', 'ii', 'V'])], wi.value)[0];
+assert(br.why === 'Dopisane: ii, V', 'bridge opisany jako dopisane akordy');
 const reply = (finish_reason, content, extra) => W.readReply({ choices: [{ finish_reason, message: Object.assign({ content }, extra) }] });
 assert(reply('stop', '{"variations":[]}').ok, 'odczyt odpowiedzi Chat Completions');
 assert(!reply('content_filter', '').ok && !reply('length', '{"var').ok && !reply('stop', 'nie JSON').ok && !reply('stop', '', { refusal: 'no' }).ok, 'odmowa, urwana i nieczytelna odpowiedź dają błąd');

@@ -45,10 +45,9 @@
         items: {
           type: 'object',
           additionalProperties: false,
-          required: ['title', 'why', 'chords'],
+          required: ['title', 'chords'],
           properties: {
             title: { type: 'string' },
-            why: { type: 'string' },
             chords: {
               type: 'array',
               items: {
@@ -76,7 +75,7 @@
     '- Triads only: no sevenths, sus, add or slash chords.',
     '"top" is the chord member in the highest voice: 1 (root), 3 (third), 5 (fifth) or any. Use it to shape a singable line.',
     '"top" counts from the root of EACH chord, not from the key: in C major, top 5 on I is G but top 5 on V is D. Work out the actual note names before you shape the line.',
-    'title: at most 4 words. why: one sentence naming the chord change only (what was swapped or borrowed). Do not describe the top line or name its notes; the app shows them. Write title and why in Polish.',
+    'title: at most 4 words, in Polish.',
   ].join('\n');
 
   const normalizeDegree = (t) => String(t).trim()
@@ -139,6 +138,17 @@
     return { ok: false, error: 'Nie umiem odczytać odpowiedzi modelu. Spróbuj jeszcze raz.' };
   }
 
+  // Co się zmieniło względem oryginału. Liczone ze stopni, bo model w opisach
+  // mylił, który akord zastąpił.
+  function describeChanges(before, after) {
+    if (after.length > before.length && before.every((d, i) => d === after[i])) {
+      return 'Dopisane: ' + after.slice(before.length).join(', ');
+    }
+    if (after.length !== before.length) return 'Inna długość: ' + before.length + ' → ' + after.length + ' akordów';
+    const diff = after.map((d, i) => (d === before[i] ? '' : `${i + 1}. ${before[i]} → ${d}`)).filter(Boolean);
+    return diff.length ? 'Zmiany: ' + diff.join(', ') : 'Te same akordy, inny górny głos';
+  }
+
   // Zostają tylko propozycje, które parser rozumie w całości, inne niż oryginał
   // i niepowtarzające się. Niczego nie „naprawiamy” po cichu.
   function cleanVariations(raw, input) {
@@ -155,7 +165,7 @@
       seen.add(s);
       out.push({
         title: String(v.title || 'Propozycja').slice(0, 60),
-        why: String(v.why || '').slice(0, 240),
+        why: describeChanges(input.progression, progression),
         progression, melody,
       });
       if (out.length === 3) break;
