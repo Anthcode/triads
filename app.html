@@ -2863,7 +2863,7 @@ function addToProgression(roman, name) {
   const last = list.length - 1;
   if ($('#pane-prog').classList.contains('active')) {
     toast(`Dodano ${roman} · ${name} na końcu progresji`);
-    flashChord(last);
+    flashChords([last]);
     return;
   }
   const added = document.createElement('u');
@@ -2872,17 +2872,17 @@ function addToProgression(roman, name) {
   const lead = (last > 4 ? '… – ' : '') + before.join(' – ') + (before.length ? ' – ' : '');
   toast(['Progresja: ' + lead, added], {
     label: 'Pokaż',
-    run: () => { showPane('pane-prog'); flashChord(last); }
+    run: () => { showPane('pane-prog'); flashChords([last]); }
   });
 }
 
-function flashChord(i) {
-  const found = [$(`#m-strip .m-chord[data-i="${i}"]`), $(`#prog-out .flow [data-idx="${i}"]`)].filter(Boolean);
+function flashChords(indexes, block = 'nearest') {
+  const strip = $('#m-strip').offsetParent;            // telefon: kafle; komputer: karty chwytów
+  const found = indexes.map((i) => $(strip ? `#m-strip .m-chord[data-i="${i}"]` : `#prog-out .flow [data-idx="${i}"]`)).filter(Boolean);
   for (const el of found) {
     el.classList.remove('just-added'); void el.offsetWidth; el.classList.add('just-added');
   }
-  const seen = found.find((el) => el.offsetParent);
-  if (seen) seen.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  if (found[0]) found[0].scrollIntoView({ block, inline: 'nearest' });
 }
 
 function showPane(id) {
@@ -3056,11 +3056,19 @@ const WhatIfUI = (() => {
     return { el: c, actions };
   }
 
-  function apply(next) {
+  // wstawia wersję, przewija do progresji i podświetla to, co się zmieniło
+  function apply(next, message) {
+    const before = current();
     Audio.stop(); transportIdle(); quiet();
     $('#progtext').value = next.progression.join('-');
     state.melody = next.melody.slice();
     generate();
+    // podświetlamy podmienione i dopisane akordy; gdy te są te same, to zmieniony górny głos
+    const all = next.progression.map((_, i) => i);
+    let changed = all.filter((i) => next.progression[i] !== before.progression[i]);
+    if (!changed.length) changed = all.filter((i) => (next.melody[i] || null) !== (before.melody[i] || null));
+    toast(message + (changed.length ? ' – zmiany podświetlone' : ''));
+    flashChords(changed.length ? changed : [0], 'center');
   }
 
   function refresh() {
@@ -3073,7 +3081,7 @@ const WhatIfUI = (() => {
       const mine = card('Twoja wersja', '', own, 'mine');
       if (previous) {
         const back = make('button', 'btn', '↩ Wróć do niej');
-        back.addEventListener('click', () => { const p = previous; previous = null; apply(p); });
+        back.addEventListener('click', () => { const p = previous; previous = null; apply(p, 'Przywrócono Twoją wersję'); });
         mine.actions.appendChild(back);
       }
       list.appendChild(mine.el);
@@ -3085,8 +3093,8 @@ const WhatIfUI = (() => {
       const use = make('button', 'btn primary', 'Użyj');
       use.addEventListener('click', () => {
         previous = previous || base;
-        apply({ progression: v.progression, melody: plan.melody.length ? v.melody : [] });
-        toast('Wstawiono do progresji');
+        apply({ progression: v.progression, melody: plan.melody.length ? v.melody : [] },
+          'Wstawiono do progresji');
       });
       c.actions.appendChild(use);
       list.appendChild(c.el);
