@@ -3056,7 +3056,7 @@ const WhatIfUI = (() => {
     return { el: c, actions };
   }
 
-  // wstawia wersję, przewija do progresji i podświetla to, co się zmieniło
+  // ustawia progresję, przewija do progresji i podświetla to, co się zmieniło
   function apply(next, message) {
     const before = current();
     Audio.stop(); transportIdle(); quiet();
@@ -3068,7 +3068,7 @@ const WhatIfUI = (() => {
     let changed = all.filter((i) => next.progression[i] !== before.progression[i]);
     if (!changed.length) changed = all.filter((i) => (next.melody[i] || null) !== (before.melody[i] || null));
     toast(message + (changed.length ? ' – zmiany podświetlone' : ''));
-    flashChords(changed.length ? changed : [0], 'center');
+    flashChords(changed.length ? changed : [next.progression.length - 1], 'center');
   }
 
   function refresh() {
@@ -3080,8 +3080,8 @@ const WhatIfUI = (() => {
     if (own) {
       const mine = card('Twoja wersja', '', own, 'mine');
       if (previous) {
-        const back = make('button', 'btn', '↩ Wróć do niej');
-        back.addEventListener('click', () => { const p = previous; previous = null; apply(p, 'Przywrócono Twoją wersję'); });
+        const back = make('button', 'btn', '↩ Cofnij dopisanie');
+        back.addEventListener('click', () => { const p = previous; previous = null; apply(p, 'Cofnięto dopisanie'); });
         mine.actions.appendChild(back);
       }
       list.appendChild(mine.el);
@@ -3090,11 +3090,18 @@ const WhatIfUI = (() => {
       const plan = planFor(v);
       if (!plan) continue;
       const c = card(v.title, v.why, plan);
-      const use = make('button', 'btn primary', 'Użyj');
+      const use = make('button', 'btn primary', 'Dopisz do progresji');
       use.addEventListener('click', () => {
-        previous = previous || base;
-        apply({ progression: v.progression, melody: plan.melody.length ? v.melody : [] },
-          'Wstawiono do progresji');
+        const now = current();
+        previous = previous || now;
+        // bridge zaczyna się od Twoich akordów – dopisujemy wtedy tylko to, co po nich
+        const n = base.progression.length;
+        const from = v.progression.length > n && base.progression.every((d, i) => v.progression[i] === d) ? n : 0;
+        const tail = v.progression.slice(from);
+        apply({
+          progression: now.progression.concat(tail),
+          melody: now.melody.concat(tail.map((_, i) => (plan.melody.length && v.melody[from + i]) || null)),
+        }, 'Dopisano na końcu');
       });
       c.actions.appendChild(use);
       list.appendChild(c.el);
