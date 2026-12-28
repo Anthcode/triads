@@ -4,8 +4,8 @@
 //
 // engine.js i whatif.js są przypięte do commita. Po zmianie whatif.js trzeba
 // podbić oba adresy i wdrożyć funkcję jeszcze raz.
-import 'https://raw.githubusercontent.com/Anthcode/triads/328a8e3b1ede5fab0a314c07d089752451047e16/engine.js';
-import 'https://raw.githubusercontent.com/Anthcode/triads/328a8e3b1ede5fab0a314c07d089752451047e16/whatif.js';
+import 'https://raw.githubusercontent.com/Anthcode/triads/8d41083fe1cf52ed6c9d6c2ed24634af8bff597e/engine.js';
+import 'https://raw.githubusercontent.com/Anthcode/triads/8d41083fe1cf52ed6c9d6c2ed24634af8bff597e/whatif.js';
 
 const WhatIf = (globalThis as any).WhatIf;
 const env = (name: string) => Deno.env.get(name) ?? '';
