@@ -556,11 +556,14 @@ button, .chip, label.opt { touch-action: manipulation; -webkit-tap-highlight-col
   #ex-result .ex-actions { margin-top: 8px; flex-wrap: nowrap; }
 }
 
-@media (max-width: 360px) {
+/* węższy telefon: ciaśniejszy pasek, żeby „Odtwórz” mieściło się w przycisku */
+@media (max-width: 389px) {
   #m-player { gap: 4px; padding: 5px; }
   #m-player button { width: 40px; height: 44px; }
-  #m-player #m-play span { display: none; }
   #m-player .m-tempo button { width: 28px; }
+}
+@media (max-width: 360px) {
+  #m-player #m-play span { display: none; }
 }
 
 /* — telefon w poziomie: scena musi się zmieścić na niskim ekranie — */
@@ -649,7 +652,7 @@ button, .chip, label.opt { touch-action: manipulation; -webkit-tap-highlight-col
   <!-- PROGRESJA -->
   <section id="pane-prog" class="pane">
     <div class="progrow">
-      <input type="text" id="progtext" value="I-V-vi-IV" spellcheck="false"
+      <input type="text" id="progtext" value="i-bVI-bIII-bVII" spellcheck="false"
              aria-label="Progresja w cyfrach rzymskich">
       <button class="btn primary" id="gen">Generuj</button>
     </div>
@@ -2730,14 +2733,14 @@ const KEYS = ['C', 'G', 'D', 'A', 'E', 'B', 'F#', 'Db', 'Ab', 'Eb', 'Bb', 'F'];
 const TRIAD_QUAL = [['maj', 'dur'], ['min', 'moll'], ['dim', 'zmniejszony'], ['aug', 'zwiększony']];
 
 const state = {
-  tuning: 'standard',
-  key: 'C', scale: 'major', set: '321', inv: 'all',
+  tuning: 'dropC',
+  key: 'C', scale: 'minor', set: '321', inv: 'all',
   fmin: 0, fmax: 12,
   ctype: 'triad',             // typ akordu (Engine.CHORD_TYPES): triada / diada kwintowa / diada tercjowa
   setBySize: { 4: '4321', 3: '321', 2: '65' },   // ostatni zestaw strun per liczba głosów
-  croot: 'C', cqual: 'maj',   // zakładka Akord: jakość triady…
+  croot: 'C', cqual: 'min',   // zakładka Akord: jakość triady…
   dqual: 'p5',                // …i jakość diady (Engine.DYAD_QUALITIES)
-  squal: 'maj7',              // …i septymowego (Engine.SEVENTH_QUALITIES)
+  squal: 'min7',              // …i septymowego (Engine.SEVENTH_QUALITIES)
   hadSeventh: false,          // czy progresja miała już zapis z septymą
   selDegree: 0,
   pattern: 'whole',           // wzorzec rytmiczny odtwarzania
@@ -3214,7 +3217,13 @@ function copyLink() {
 }
 function applySharedState() {
   // link ma pierwszeństwo; bez linka wracamy do ostatniej sesji
-  const dec = Engine.decodeShareState(location.hash || stored().share || '').state;
+  const saved = stored();
+  const dec = Engine.decodeShareState(location.hash || saved.share || '').state;
+  // jednorazowo: sesja zapisana przy dawnych domyślnych (standard, C-dur) przechodzi na nowe
+  if (!location.hash && saved.v !== 2 && dec.tuning === 'standard' && dec.key === 'C' && dec.scale === 'major') {
+    delete dec.tuning; delete dec.scale;
+    if (dec.prog === 'I-V-vi-IV') delete dec.prog;          // dawna progresja przykładowa
+  }
   if (dec.tuning) state.tuning = dec.tuning;
   if (dec.scale) state.scale = dec.scale;
   if (dec.key) state.key = Engine.keyForScale(dec.key, state.scale) || state.key;   // tylko tonacje z selecta
@@ -3709,6 +3718,7 @@ function save() {
   try {
     const tab = document.querySelector('.tab.active');
     localStorage.setItem(STORE, JSON.stringify({
+      v: 2,
       share: Engine.encodeShareState(Object.assign(currentShare(), { stage: false })),
       pane: tab && tab.dataset.pane,
     }));
