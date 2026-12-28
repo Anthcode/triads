@@ -1,0 +1,3 @@
+[functions.whatif]
+# funkcja sama sprawdza klucz publiczny (nagłówek apikey), pochodzenie i limit
+verify_jwt = false
